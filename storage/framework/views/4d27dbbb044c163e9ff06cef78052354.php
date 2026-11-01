@@ -171,23 +171,23 @@
     text-decoration: line-through;
 }
 
-/* 🚫 Stock out হলে Cart / Order বাটন disable + hover message */
+/* 🚫 Stock out হলে Cart বাটন disable + hover message */
 .single_product .stock-guard {
     position: relative;
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    width: 100%;
     display: block;
 }
-.single_product .stock-guard + .stock-guard {
-    margin-left: 5px;
-}
-.single_product .stock-guard > input {
+.single_product .stock-guard > input,
+.single_product .stock-guard > button {
     width: 100%;
     margin-left: 0;
 }
 .single_product .stock-guard.is-stock-out {
     cursor: not-allowed;
 }
-.single_product .stock-guard > input:disabled {
+.single_product .stock-guard > input:disabled,
+.single_product .stock-guard > button:disabled {
     opacity: .55;
     pointer-events: none;
 }
@@ -484,12 +484,11 @@
                                                                 </div>
                                                             </div>
                                                             <div class="d-flex single_product col-sm-12">
-                                                  <span class="stock-guard" data-stock-msg="Stock Out">
-                                                      <input type="submit" class="btn px-4 add_cart_btn cart_store" data-id="<?php echo e($details->id); ?>" onclick="return sendSuccess(event);" name="add_cart" value="কার্টে যোগ করুন" />
-                                                  </span>
-                                                  <span class="stock-guard" data-stock-msg="Stock Out">
-                                                      <input type="submit" class="btn px-4 order_now_btn order_now_btn_m" onclick="return sendSuccess(event);" name="order_now" value="অর্ডার করুন" />
-                                                  </span>
+                                                                <span class="stock-guard" data-stock-msg="Stock Out" style="width: 100%;">
+                                                                    <button type="submit" class="btn px-4 add_cart_btn cart_store" data-id="<?php echo e($details->id); ?>" onclick="return sendSuccess(event);" name="add_cart" value="কার্টে যোগ করুন">
+                                                                        <i class="fa-solid fa-cart-shopping me-2"></i> কার্টে যোগ করুন
+                                                                    </button>
+                                                                </span>
                                                             </div>
                                                         </div>
                                                         <div class="mt-md-2 mt-2">
@@ -774,51 +773,22 @@
                         </div>
 
                         
-                        <?php if(!$value->prosizes->isEmpty() || !$value->procolors->isEmpty()): ?>
-                        
                         <div class="pro_btn">
-
-                            <a href="<?php echo e(route('product', $value->slug)); ?>" 
-                                class="order-btn-link order-btn">
-                                অর্ডার করুন
-                            </a>
-
-                            <a href="<?php echo e(route('product', $value->slug)); ?>" 
-                                class="cart-icon-link cart-icon-btn">
-                                <i class="fa-solid fa-cart-shopping"></i>
-                            </a>
-
+                            <?php if(!$value->prosizes->isEmpty() || !$value->procolors->isEmpty()): ?>
+                                <a href="<?php echo e(route('product', $value->slug)); ?>" class="cart-btn-full">
+                                    <i class="fa-solid fa-cart-shopping"></i> কার্টে যোগ করুন
+                                </a>
+                            <?php else: ?>
+                                <form action="<?php echo e(route('cart.store')); ?>" method="POST">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="id" value="<?php echo e($value->id); ?>">
+                                    <input type="hidden" name="qty" value="1">
+                                    <button type="submit" class="cart-btn-full cart_store" data-id="<?php echo e($value->id); ?>">
+                                        <i class="fa-solid fa-cart-shopping"></i> কার্টে যোগ করুন
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                         </div>
-
-                        <?php else: ?>
-                        
-                        <div class="pro_btn">
-
-                            
-                            <form action="<?php echo e(route('cart.store')); ?>" method="POST">
-                                <?php echo csrf_field(); ?>
-                                <input type="hidden" name="id" value="<?php echo e($value->id); ?>">
-                                <input type="hidden" name="qty" value="1">
-                                <input type="hidden" name="order_now" value="1">
-
-                                <button type="submit" class="order-btn">
-                                    অর্ডার করুন
-                                </button>
-                            </form>
-
-                            
-                            <form action="<?php echo e(route('cart.store')); ?>" method="POST">
-                                <?php echo csrf_field(); ?>
-                                <input type="hidden" name="id" value="<?php echo e($value->id); ?>">
-                                <input type="hidden" name="qty" value="1">
-
-                                <button type="submit" class="cart-icon-btn cart_store" data-id="<?php echo e($value->id); ?>">
-                                    <i class="fa-solid fa-cart-shopping"></i>
-                                </button>
-                            </form>
-
-                        </div>
-                        <?php endif; ?>
 
                     </div>
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
@@ -968,7 +938,7 @@
 
         let stockOut = selectedStock <= 0;
         $form.find('.stock-guard').toggleClass('is-stock-out', stockOut)
-            .find('input[type="submit"]').prop('disabled', stockOut);
+            .find('input[type="submit"], button[type="submit"]').prop('disabled', stockOut);
     }
 
     $(document).ready(function() {

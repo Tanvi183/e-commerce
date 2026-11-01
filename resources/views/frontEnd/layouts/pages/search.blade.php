@@ -117,39 +117,22 @@
                             </div>
 
                             {{-- 🔥 UPDATED BUTTON SECTION (NOTHING REMOVED) --}}
-                            @if (!$value->prosizes->isEmpty() || !$value->procolors->isEmpty())
                                 <div class="pro_btn">
-                                    <a href="{{ route('product', $value->slug) }}" class="addcartbutton">
-                                        <span>অর্ডার করুন</span>
-                                    </a>
-                                    <a href="{{ route('product', $value->slug) }}" class="cart-icon-btn">
-                                        <i class="fa-solid fa-cart-shopping"></i>
-                                    </a>
+                                    @if (!$value->prosizes->isEmpty() || !$value->procolors->isEmpty())
+                                        <a href="{{ route('product', $value->slug) }}" class="cart-btn-full">
+                                            <i class="fa-solid fa-cart-shopping"></i> কার্টে যোগ করুন
+                                        </a>
+                                    @else
+                                        <form action="{{ route('cart.store') }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="id" value="{{ $value->id }}">
+                                            <input type="hidden" name="qty" value="1">
+                                            <button type="submit" class="cart-btn-full cart_store" data-id="{{ $value->id }}">
+                                                <i class="fa-solid fa-cart-shopping"></i> কার্টে যোগ করুন
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
-                            @else
-                                <div class="pro_btn">
-                                    {{-- Order Now --}}
-                                    <form action="{{ route('cart.store') }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="id" value="{{ $value->id }}">
-                                        <input type="hidden" name="qty" value="1">
-                                        <input type="hidden" name="order_now" value="1">
-                                        <button type="submit" class="order-btn">
-                                            অর্ডার করুন
-                                        </button>
-                                    </form>
-
-                                    {{-- Add to Cart --}}
-                                    <form action="{{ route('cart.store') }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="id" value="{{ $value->id }}">
-                                        <input type="hidden" name="qty" value="1">
-                                        <button type="submit" class="cart-icon-btn cart_store" data-id="{{ $value->id }}">
-                                            <i class="fa-solid fa-cart-shopping"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            @endif
                         </div>
                     @endforeach
                 </div>

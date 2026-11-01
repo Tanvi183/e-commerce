@@ -355,6 +355,7 @@ class CustomerController extends Controller
             $customer->slug = strtolower(Str::slug($request->name.'-'.$last_id));
             $customer->phone = $request->phone;
             $customer->email = $request->email;
+            $customer->address = $request->address ?? null;
             $customer->password = bcrypt($request->password);
             $customer->verify = 1;
             $customer->status = 'active';
@@ -436,7 +437,8 @@ class CustomerController extends Controller
             $this->validate($request, [
                 'name'     => 'required',
                 'phone'    => 'required|unique:customers',
-                'password' => 'required|min:6'
+                'password' => 'required|min:6',
+                'address'  => 'nullable|string|max:255',
             ]);
 
             $last_id = Customer::orderBy('id', 'desc')->first();
@@ -447,6 +449,7 @@ class CustomerController extends Controller
             $store->slug = strtolower(Str::slug($request->name.'-'.$last_id));
             $store->phone = $request->phone;
             $store->email = $request->email ?? null;
+            $store->address = $request->address ?? null;
             $store->password = bcrypt($request->password);
             $store->verify = 1;
             $store->status = 'active';
@@ -815,6 +818,13 @@ public function order_save(Request $request)
             return redirect()->back();
         }
 
+        // ⭐ ন্যূনতম ৫০০ টাকার অর্ডার শর্ত
+        $subtotal = (float) str_replace([',','.00',' '],'',Cart::instance('shopping')->subtotal());
+        if ($subtotal < 500) {
+            Toastr::error('দুঃখিত! ৫০০ টাকার কমে অর্ডার প্লেস করা যাবে না। আপনার কার্ট মূল্য কমপক্ষে ৫০০ টাকা হতে হবে।', 'ন্যূনতম অর্ডার ৫০০ টাকা');
+            return redirect()->back()->withInput();
+        }
+
         \App\Http\Controllers\Frontend\ShoppingController::refreshCartWholesalePrices();
 
         // ⭐ কার্টে ডিজিটাল প্রোডাক্ট আছে কি না চেক
@@ -848,9 +858,18 @@ public function order_save(Request $request)
         }
         $hasAllFreeDelivery = \App\Http\Controllers\Frontend\ShoppingController::hasAllFreeDeliveryProducts();
 
-        $divisionId = null;
-        $districtId = null;
-        $upazilaId = null;
+        // লোকেশন অপশনাল (কাস্টমার শুধু সম্পূর্ণ ঠিকানা দিবেন)
+        $divisionId = $request->filled('division_id') ? (int) $request->division_id : null;
+        $districtId = $request->filled('district_id') ? (int) $request->district_id : null;
+        $upazilaId  = $request->filled('upazila_id') ? (int) $request->upazila_id : null;
+
+        if ($divisionId && $districtId && $upazilaId) {
+            if (! DeliveryLocation::validateChain($divisionId, $districtId, $upazilaId)) {
+                $divisionId = null;
+                $districtId = null;
+                $upazilaId = null;
+            }
+        }
 
         $checkoutOtpVerified = false;
 
@@ -861,21 +880,6 @@ public function order_save(Request $request)
                 return $otpRedirect;
             }
             $checkoutOtpVerified = true;
-        }
-
-        if ($requiresPhysicalShipping && ! $hasAllFreeDelivery) {
-            $this->validate($request, [
-                'division_id' => 'required|exists:divisions,id',
-                'district_id' => 'required|exists:districts,id',
-                'upazila_id'  => 'required|exists:upazilas,id',
-            ]);
-            $divisionId = (int) $request->division_id;
-            $districtId = (int) $request->district_id;
-            $upazilaId = (int) $request->upazila_id;
-            if (! DeliveryLocation::validateChain($divisionId, $districtId, $upazilaId)) {
-                Toastr::error('বিভাগ, জেলা ও উপজেলা সঠিকভাবে নির্বাচন করুন।', 'Failed!');
-                return redirect()->back()->withInput();
-            }
         }
 
         if ($this->checkoutOtpIsEnabled() && ! $checkoutOtpVerified) {
@@ -890,16 +894,21 @@ public function order_save(Request $request)
         }
 
         // Amount ক্যালকুলেশন
-        $subtotal = (float) str_replace([',','.00'],'',Cart::instance('shopping')->subtotal());
         $discount = Session::get('discount', 0);
 
-        if ($requiresPhysicalShipping && ! $hasAllFreeDelivery) {
-            $shippingfee = DeliveryLocation::chargeForDistrictId($districtId);
+        // ⭐ ফাস্ট ডেলিভারি (+ ৩০ টাকা)
+        $isFastDelivery = $request->boolean('fast_delivery') || ($request->input('fast_delivery') == '1');
+        $fastDeliveryFee = $isFastDelivery ? 30 : 0;
+
+        // ডেলিভারি চার্জ হিসাব: ১০০০ টাকার বেশি হলে ফ্রি ডেলিভারি, অথবা অপশনাল / ফাস্ট ডেলিভারির জন্য ৩০ টাকা
+        if ($requiresPhysicalShipping && ! $hasAllFreeDelivery && $subtotal < 1000) {
+            $shippingfee = $districtId ? DeliveryLocation::chargeForDistrictId($districtId) : (Session::get('shipping') ?: 0);
+            $shippingfee += $fastDeliveryFee;
             Session::put('shipping', $shippingfee);
             Session::put('shipping_district_id', $districtId);
         } else {
-            $shippingfee = 0;
-            Session::put('shipping', 0);
+            $shippingfee = $fastDeliveryFee;
+            Session::put('shipping', $shippingfee);
             Session::put('shipping_district_id', null);
         }
 
@@ -949,7 +958,11 @@ public function order_save(Request $request)
         $order->customer_id     = $customer_id;
         $order->order_status    = 1;
         $order->note            = $request->note;
-        $order->order_note      = $request->order_note;
+        $finalOrderNote         = $request->order_note;
+        if ($isFastDelivery) {
+            $finalOrderNote = trim(($request->order_note ?? '') . ' [⚡ ফাস্ট ডেলিভারি: +৳৩০]');
+        }
+        $order->order_note      = $finalOrderNote;
         $order->payment_status  = 'pending';
         $order->coupon_code     = Session::get('coupon_code') ?? null;
         $order->discount        = $discount ?? 0;
@@ -974,7 +987,7 @@ public function order_save(Request $request)
         $shipping->upazila_id  = $upazilaId;
         $shipping->area        = ($divisionId && $districtId && $upazilaId)
             ? DeliveryLocation::shippingLabel($divisionId, $districtId, $upazilaId)
-            : 'Digital / Free Shipping';
+            : ($request->address ?: 'হোম ডেলিভারি');
         $shipping->save();
 
         // BD Courier — ফোন অনুযায়ী সফলতার হার অর্ডার লিস্টে দেখাতে (চেকআউট রেসপন্স ব্লক না করে রিকোয়েস্ট শেষ হওয়ার পর রান)

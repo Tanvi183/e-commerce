@@ -166,6 +166,19 @@
                         @enderror
                     </div>
 
+                    {{-- Address Input --}}
+                    <div class="custom-input-group">
+                        <label for="address">আপনার ঠিকানা <span id="shop_address_label" style="display: none;">(শপের ঠিকানা)</span></label>
+                        <i class="fas fa-map-marker-alt input-icon"></i>
+                        <input type="text" id="address" 
+                               class="custom-input @error('address') is-invalid @enderror" 
+                               name="address" value="{{ old('address') }}" 
+                               placeholder="আপনার ঠিকানা লিখুন">
+                        @error('address')
+                            <span class="text-danger small mt-1 d-block">{{ $message }}</span>
+                        @enderror
+                    </div>
+
                     {{-- Phone Input --}}
                     <div class="custom-input-group">
                         <label for="phone">মোবাইল নাম্বার</label>
@@ -215,19 +228,6 @@
                                placeholder="my-shop-name">
                         <small class="text-muted">শুধুমাত্র ইংরেজি অক্ষর, সংখ্যা এবং হাইফেন (-) ব্যবহার করুন</small>
                         @error('slug')
-                            <span class="text-danger small mt-1 d-block">{{ $message }}</span>
-                        @enderror
-                    </div>
-
-                    {{-- Address (for seller) --}}
-                    <div class="custom-input-group" id="address_field" style="display: none;">
-                        <label for="address">ঠিকানা</label>
-                        <i class="fas fa-map-marker-alt input-icon"></i>
-                        <textarea id="address" 
-                                  class="custom-input @error('address') is-invalid @enderror" 
-                                  name="address" rows="2" 
-                                  placeholder="আপনার শপের ঠিকানা">{{ old('address') }}</textarea>
-                        @error('address')
                             <span class="text-danger small mt-1 d-block">{{ $message }}</span>
                         @enderror
                     </div>
@@ -475,7 +475,7 @@
         var isSeller = document.getElementById("is_seller").checked;
         var fields = [
             'email_field', 'shop_name_field', 'slug_field', 
-            'address_field', 'logo_field', 'banner_field', 
+            'logo_field', 'banner_field', 
             'password_confirmation_field'
         ];
         var sellerNote = document.getElementById('seller_verification_note');
@@ -488,7 +488,7 @@
                 // Make required fields required when seller is checked
                 var inputs = field.querySelectorAll('input, textarea');
                 inputs.forEach(function(input) {
-                    if (isSeller && fieldId !== 'address_field' && fieldId !== 'logo_field' && fieldId !== 'banner_field') {
+                    if (isSeller && fieldId !== 'logo_field' && fieldId !== 'banner_field') {
                         input.setAttribute('required', 'required');
                     } else {
                         input.removeAttribute('required');
@@ -505,6 +505,16 @@
         var ownerLabel = document.getElementById("owner_name_label");
         if (ownerLabel) {
             ownerLabel.style.display = isSeller ? 'inline' : 'none';
+        }
+
+        // Update address label & placeholder
+        var shopAddressLabel = document.getElementById("shop_address_label");
+        var addressInput = document.getElementById("address");
+        if (shopAddressLabel) {
+            shopAddressLabel.style.display = isSeller ? 'inline' : 'none';
+        }
+        if (addressInput) {
+            addressInput.placeholder = isSeller ? 'আপনার শপের ঠিকানা লিখুন' : 'আপনার ঠিকানা লিখুন';
         }
 
         // If seller is checked, uncheck reseller checkbox

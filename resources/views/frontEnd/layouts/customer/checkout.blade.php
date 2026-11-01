@@ -548,17 +548,31 @@
         // ⭐ Grand Total Calculation - Free delivery হলে shipping charge 0
         $grand_total = $subtotal + $shipping - $discount;
 
-        // ✅ JS ডেটা অ্যারে
+        // ✅ JS ডেটা অ্যারে ও মোট সেভিংস হিসাব
         $cartItemsForJs = [];
         $hasDigital = false;
+        $totalProductSavings = 0;
         foreach (Cart::instance('shopping')->content() as $item) {
             $p = \App\Models\Product::find($item->id);
             if ($p && $p->is_digital == 1) { $hasDigital = true; }
+            
+            // রেগুলার প্রাইস থেকে সেল প্রাইস বাদ দিয়ে সেভিংস ক্যালকুলেশন
+            $regPrice = 0;
+            if (!empty($item->options->old_price) && (float)$item->options->old_price > (float)$item->price) {
+                $regPrice = (float) $item->options->old_price;
+            } elseif ($p && (float)$p->old_price > (float)$item->price) {
+                $regPrice = (float) $p->old_price;
+            }
+            if ($regPrice > (float)$item->price) {
+                $totalProductSavings += ($regPrice - (float)$item->price) * (int)$item->qty;
+            }
+
             $cartItemsForJs[] = [
                 'id'                => $item->id,
                 'name'              => $item->name,
                 'qty'               => $item->qty,
                 'price'             => (float) $item->price,
+                'old_price'         => $regPrice,
                 'image'             => asset($item->options->image ?? ''),
                 'link'              => isset($item->options->slug) ? url('/product/'.$item->options->slug) : '#',
                 'is_digital'        => (int) ($p->is_digital ?? 0),
@@ -568,6 +582,7 @@
                 'variant_price_id'  => $item->options->variant_price_id ?? null,
             ];
         }
+        $totalSavings = $totalProductSavings + (float)($discount ?? 0);
 
         // ✅ Advance Logic
         $advance_amount = \App\Http\Controllers\Frontend\ShoppingController::getCartAdvanceAmount();
@@ -650,54 +665,34 @@
                                             value="{{ Auth::guard('customer')->user()->address ?? old('address') }}" placeholder="বাসা নং, রোড নং, এলাকা, জেলা" required>
                                     </div>
                                 </div>
-                                @if($requires_shipping)
-                                <div class="col-12">
-                                    <div class="row g-2 g-md-3 align-items-end checkout-location-fields">
-                                        <div class="col-12 col-md-4">
-                                            <div class="form-group mb-0 mb-md-2">
-                                                <label class="form-label-custom">বিভাগ *</label>
-                                                <select name="division_id" id="checkout_division" class="form-control-custom" required>
-                                                    <option value="">বিভাগ নির্বাচন করুন</option>
-                                                    @foreach(($divisions ?? collect()) as $d)
-                                                        <option value="{{ $d->id }}">{{ $d->name }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <div class="form-group mb-0 mb-md-2">
-                                                <label class="form-label-custom">জেলা *</label>
-                                                <select name="district_id" id="checkout_district" class="form-control-custom" required disabled>
-                                                    <option value="">আগে বিভাগ সিলেক্ট করুন</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <div class="form-group mb-0 mb-md-2">
-                                                <label class="form-label-custom">উপজেলা / থানা *</label>
-                                                <select name="upazila_id" id="checkout_upazila" class="form-control-custom" required disabled>
-                                                    <option value="">আগে জেলা সিলেক্ট করুন</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                @else
-                                <div class="col-12">
-                                    <div class="form-group">
-                                        <label class="form-label-custom">বিভাগ *</label>
-                                        <input type="text" class="form-control-custom" value="ডিজিটাল / ফ্রি শিপিং — লোকেশন লাগবে না" readonly disabled style="background:#f3f4f6;">
-                                        <input type="hidden" name="division_id" value="">
-                                        <input type="hidden" name="district_id" value="">
-                                        <input type="hidden" name="upazila_id" value="">
-                                    </div>
-                                </div>
-                                @endif
+                                {{-- বিভাগ, জেলা ও উপজেলা বাদ দিয়ে সরাসরি সম্পূর্ণ ঠিকানা ব্যবহার হচ্ছে --}}
+                                <input type="hidden" name="division_id" value="">
+                                <input type="hidden" name="district_id" value="">
+                                <input type="hidden" name="upazila_id" value="">
+
                                 <div class="col-12">
                                     <div class="form-group">
                                         <label class="form-label-custom">অর্ডার নোট (ঐচ্ছিক)</label>
                                         <textarea name="order_note" id="order_note" class="form-control-custom" rows="2" style="height:auto; resize:none;" 
                                             placeholder="ডেলিভারি সম্পর্কে বিশেষ কিছু বলার থাকলে লিখুন...">{{ $order_note ?? '' }}</textarea>
+                                    </div>
+                                </div>
+
+                                {{-- ⭐ ফাস্ট ডেলিভারি অপশন (+ ৩০ টাকা) --}}
+                                <div class="col-12">
+                                    <div class="p-3 rounded-3 shadow-sm mb-2" style="background: #fff5f5; border: 2px dashed #f43f5e;">
+                                        <label class="d-flex align-items-center justify-content-between m-0" for="fast_delivery_check" style="cursor: pointer;">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" name="fast_delivery" id="fast_delivery_check" value="1" style="width: 22px; height: 22px; cursor: pointer; accent-color: #e11d48;">
+                                                <div>
+                                                    <span class="fw-bold text-dark d-block" style="font-size: 15px;">
+                                                        <i class="fas fa-bolt text-danger me-1"></i> ফাস্ট ডেলিভারি (Fast Delivery)
+                                                    </span>
+                                                    <small class="text-muted">জরুরী দ্রুত ডেলিভারির জন্য নির্বাচন করুন (+ ৳ ৩০)</small>
+                                                </div>
+                                            </div>
+                                            <span class="badge bg-danger fs-6 px-3 py-2 text-white shadow-sm">+ ৳ ৩০</span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
@@ -859,11 +854,39 @@
 
                     {{-- MOBILE SUBMIT BUTTON (Only Visible on Mobile) --}}
                     <div class="mobile-submit-btn">
+                        {{-- Mobile Savings Banner --}}
+                        <div class="savings-banner mb-3 p-3 rounded text-center shadow-sm" style="background: linear-gradient(135deg, #ecfdf5, #d1fae5); border: 1.5px dashed #10b981;">
+                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                <span style="font-size: 18px;">🎉</span>
+                                <span class="fw-bold" style="color: #065f46; font-size: 14px;">
+                                    এত টাকা খরচ বাচলো: <span class="text-success fw-bolder fs-5">৳ {{ number_format($totalSavings, 0) }}</span> সেভ করলেন!
+                                </span>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn-place-order">
                             অর্ডার নিশ্চিত করুন <i class="fas fa-arrow-right"></i>
                         </button>
-                        <div class="text-center text-muted small mt-3">
-                            <i class="fas fa-shield-alt"></i> ১০০% নিরাপদ এবং সিকিউর চেকআউট
+
+                        {{-- Mobile Trust Points --}}
+                        <div class="checkout-trust-box mt-3 p-3 rounded text-start shadow-sm" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-primary fw-bold" style="font-size: 13px;">
+                                <i class="fas fa-shield-alt"></i> ১০০% নিরাপদ চেকআউট প্রসেস
+                            </div>
+                            <ul class="list-unstyled mb-0" style="font-size: 13px; line-height: 1.8; color: #334155;">
+                                <li class="d-flex align-items-start gap-2">
+                                    <i class="fas fa-truck text-secondary mt-1" style="font-size: 12px;"></i>
+                                    <span>৫০০ টাকার অর্ডারে হোম ডেলিভারি (শর্ত সাপেক্ষে)</span>
+                                </li>
+                                <li class="d-flex align-items-start gap-2">
+                                    <i class="fas fa-gift text-success mt-1" style="font-size: 12px;"></i>
+                                    <span class="text-success fw-bold">১,০০০ টাকা বা তার বেশি অর্ডারে সম্পূর্ণ ফ্রি হোম ডেলিভারি!</span>
+                                </li>
+                                <li class="d-flex align-items-start gap-2">
+                                    <i class="fas fa-undo-alt text-danger mt-1" style="font-size: 12px;"></i>
+                                    <span>আমাদের প্রতিশ্রুতি: মেয়াদোত্তীর্ণ বা ড্যামেজ পণ্য ফেরত দেওয়ার ব্যবস্থা রয়েছে।</span>
+                                </li>
+                            </ul>
                         </div>
                     </div>
 
@@ -937,6 +960,10 @@
                                 <div class="summary-totals">
                                     <div class="total-row"><span>সাবটোটাল</span> <span id="subtotalAmount">৳ {{ number_format($subtotal, 2) }}</span></div>
                                     <div class="total-row"><span>ডেলিভারি চার্জ</span> <span id="shippingAmount">৳ {{ number_format($shipping, 2) }}</span></div>
+                                    <div class="total-row" id="fastDeliveryRow" style="display: none; color: #e11d48; font-weight: 600;">
+                                        <span><i class="fas fa-bolt me-1"></i> ফাস্ট ডেলিভারি চার্জ</span>
+                                        <span id="fastDeliveryAmount">+ ৳ 30.00</span>
+                                    </div>
                                     @if($discount > 0)
                                         <div class="total-row text-success"><span>কুপন ছাড়</span> <span id="discountAmount">- ৳ {{ number_format($discount, 2) }}</span></div>
                                     @endif
@@ -950,13 +977,41 @@
                                     @endif
                                 </div>
 
+                                {{-- SAVINGS BANNER (Directly between সর্বমোট and অর্ডার নিশ্চিত করুন) --}}
+                                <div class="savings-banner my-3 p-3 rounded text-center shadow-sm" style="background: linear-gradient(135deg, #ecfdf5, #d1fae5); border: 1.5px dashed #10b981;">
+                                    <div class="d-flex align-items-center justify-content-center gap-2">
+                                        <span style="font-size: 20px;">🎉</span>
+                                        <span class="fw-bold" style="color: #065f46; font-size: 15px;">
+                                            এত টাকা খরচ বাচলো: <span class="text-success fw-bolder fs-5" id="checkoutSavingsAmount">৳ {{ number_format($totalSavings, 0) }}</span> সেভ করলেন!
+                                        </span>
+                                    </div>
+                                </div>
+
                                 {{-- DESKTOP SUBMIT BUTTON (Only Visible on Desktop) --}}
-                                <div class="desktop-submit-btn p-4">
+                                <div class="desktop-submit-btn p-4 pt-1">
                                     <button type="submit" class="btn-place-order">
                                         অর্ডার নিশ্চিত করুন <i class="fas fa-check-circle"></i>
                                     </button>
-                                    <div class="text-center text-muted small mt-3">
-                                        <i class="fas fa-lock"></i> ১০০% নিরাপদ চেকআউট প্রসেস
+                                    
+                                    {{-- TRUST POINTS --}}
+                                    <div class="checkout-trust-box mt-3 p-3 rounded text-start shadow-sm" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                                        <div class="d-flex align-items-center gap-2 mb-2 text-primary fw-bold" style="font-size: 13px;">
+                                            <i class="fas fa-shield-alt"></i> ১০০% নিরাপদ চেকআউট প্রসেস
+                                        </div>
+                                        <ul class="list-unstyled mb-0" style="font-size: 13px; line-height: 1.8; color: #334155;">
+                                            <li class="d-flex align-items-start gap-2">
+                                                <i class="fas fa-truck text-secondary mt-1" style="font-size: 12px;"></i>
+                                                <span>৫০০ টাকার অর্ডারে হোম ডেলিভারি (শর্ত সাপেক্ষে)</span>
+                                            </li>
+                                            <li class="d-flex align-items-start gap-2">
+                                                <i class="fas fa-gift text-success mt-1" style="font-size: 12px;"></i>
+                                                <span class="text-success fw-bold">১,০০০ টাকা বা তার বেশি অর্ডারে সম্পূর্ণ ফ্রি হোম ডেলিভারি!</span>
+                                            </li>
+                                            <li class="d-flex align-items-start gap-2">
+                                                <i class="fas fa-undo-alt text-danger mt-1" style="font-size: 12px;"></i>
+                                                <span>আমাদের প্রতিশ্রুতি: মেয়াদোত্তীর্ণ বা ড্যামেজ পণ্য ফেরত দেওয়ার ব্যবস্থা রয়েছে।</span>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
 
@@ -1002,6 +1057,41 @@
 
     </div>
 </section>
+
+{{-- ⭐ ৫০০ টাকার কম অর্ডারে সতর্কীকরণ পপআপ (500 TK Minimum Order Modal) --}}
+<div class="modal fade" id="minOrderModal" tabindex="-1" aria-labelledby="minOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header border-0 bg-danger text-white py-3 px-4">
+                <h5 class="modal-title d-flex align-items-center gap-2 fw-bold" id="minOrderModalLabel" style="font-size: 18px;">
+                    <i class="fas fa-exclamation-triangle"></i> ন্যূনতম অর্ডার ৫০০ টাকা
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <div class="mb-3">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 70px; height: 70px; border-radius: 50%; background: #fee2e2; color: #ef4444; font-size: 32px;">
+                        <i class="fas fa-shopping-basket"></i>
+                    </span>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">৫০০ টাকার কমে অর্ডার প্লেস করা যাবে না</h5>
+                <p class="text-muted mb-3" style="font-size: 15px;">
+                    আপনার বর্তমান কার্ট মূল্য: <strong class="text-danger" id="minModalCurrentSubtotal">৳ {{ number_format($subtotal, 0) }}</strong><br>
+                    অর্ডার করতে আরও কমপক্ষে <strong class="text-success" id="minModalRemaining">৳ {{ number_format(max(0, 500 - $subtotal), 0) }}</strong> টাকার পণ্য কার্টে যোগ করতে হবে।
+                </p>
+                <div class="alert alert-warning py-2 px-3 small rounded-3 mb-0" style="background:#fffbeb; border: 1px solid #fde68a; color: #92400e;">
+                    <i class="fas fa-info-circle me-1"></i> আমাদের শপে সর্বনিম্ন ৫০০ টাকার অর্ডার গ্রহণযোগ্য।
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-secondary px-4 rounded-pill" data-bs-dismiss="modal">ঠিক আছে</button>
+                <a href="{{ route('home') }}" class="btn btn-danger px-4 rounded-pill fw-bold">
+                    <i class="fas fa-cart-plus me-1"></i> আরও পণ্য যোগ করুন
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('script')
@@ -1264,17 +1354,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const cartItems = @json($cartItemsForJs ?? []);
         const hasAllFreeDelivery = @json($hasAllFreeDelivery ?? false);
 
-        // ⭐ Free Delivery Check Function
+        // ⭐ Free Delivery Check Function (১,০০০ টাকার শর্ত ও ফ্রি ডেলিভারি প্রোডাক্ট)
         function checkFreeDelivery() {
-            // Check if all physical products have free_delivery = 1
+            if (baseSubtotal >= 1000) {
+                return true;
+            }
+            if (hasAllFreeDelivery) {
+                return true;
+            }
             let allFreeDelivery = true;
             for (let i = 0; i < cartItems.length; i++) {
                 let item = cartItems[i];
-                // Skip digital products
-                if (item.is_digital == 1) {
-                    continue;
-                }
-                // If any physical product doesn't have free_delivery, return false
+                if (item.is_digital == 1) continue;
                 if (item.free_delivery != 1) {
                     allFreeDelivery = false;
                     break;
@@ -1294,7 +1385,16 @@ document.addEventListener('DOMContentLoaded', function () {
             var isFreeDelivery = checkFreeDelivery();
             var shippingCharge = isFreeDelivery ? 0 : districtChargeFromSelect();
 
-            var grandTotal = baseSubtotal + shippingCharge - baseDiscount;
+            // ⭐ Fast Delivery (+ ৳ 30)
+            var isFastDelivery = $('#fast_delivery_check').is(':checked');
+            var fastDeliveryFee = isFastDelivery ? 30 : 0;
+            if (isFastDelivery) {
+                $('#fastDeliveryRow').show();
+            } else {
+                $('#fastDeliveryRow').hide();
+            }
+
+            var grandTotal = baseSubtotal + shippingCharge + fastDeliveryFee - baseDiscount;
             var dueAmount = hasAdvance ? (grandTotal - advanceAmount) : 0;
 
             $('#shippingAmount').text('৳ ' + shippingCharge.toFixed(2));
@@ -1318,6 +1418,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
         }
+
+        $('#fast_delivery_check').on('change', function() {
+            applyShippingToDomAndSession();
+        });
 
         $('#checkout_division').on('change', function () {
             var divId = $(this).val();
@@ -1496,8 +1600,34 @@ document.addEventListener('DOMContentLoaded', function () {
         // 4. FORM SUBMISSION & VALIDATION
         // ==========================================
 
+        // ⭐ ন্যূনতম ৫০০ টাকার শর্ত চেক ফাংশন
+        function checkMinimumOrderLimit(e) {
+            if (baseSubtotal < 500) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                }
+                $('#minOrderModal').modal('show');
+                $('.btn-place-order').prop('disabled', false);
+                return false;
+            }
+            return true;
+        }
+
+        // বাটন ক্লিকেই আগে ৫০০ টাকার শর্ত চেক
+        $('.btn-place-order').on('click', function(e) {
+            if (!checkMinimumOrderLimit(e)) {
+                return false;
+            }
+        });
+
         $('#checkout-form').on('submit', function(e) {
-            // পেমেন্ট মেথড চেক
+            // ১. ন্যূনতম ৫০০ টাকার শর্ত চেক
+            if (!checkMinimumOrderLimit(e)) {
+                return false;
+            }
+
+            // ২. পেমেন্ট মেথড চেক
             var paymentMethod = $('input[name="payment_method"]:checked').val();
             
             if (!paymentMethod) {

@@ -46,8 +46,8 @@ src="https://www.facebook.com/tr?id=28838450425751098&ev=PageView&noscript=1"
         <link rel="stylesheet" href="<?php echo e(asset('public/backEnd/')); ?>/assets/css/toastr.min.css" />
 
         <link rel="stylesheet" href="<?php echo e(asset('public/frontEnd/css/wsit-menu.css')); ?>" />
-<link rel="stylesheet" href="<?php echo e(url('/style.css')); ?>?v=3">
-<link rel="stylesheet" href="<?php echo e(url('/responsive.css')); ?>?v=3">
+<link rel="stylesheet" href="<?php echo e(url('/style.css')); ?>?v=5.0">
+<link rel="stylesheet" href="<?php echo e(url('/responsive.css')); ?>?v=5.0">
         <link rel="stylesheet" href="<?php echo e(asset('public/frontEnd/css/main.css')); ?>" />
         <link rel="stylesheet" href="<?php echo e(asset('public/frontEnd/css/news-ticker.css')); ?>" />
         <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.5.0/css/font-awesome.min.css" media="print" onload="this.media='all'">
@@ -1355,13 +1355,16 @@ document.getElementById("sidebarCartOverlay")?.addEventListener("click", closeSi
                                 cart_count();
                                 mobile_cart();
                                 if (typeof sidebarCartRefresh === "function") sidebarCartRefresh();
-                                runFlyToCart($btn, function() { if (typeof openSidebarCart === "function") openSidebarCart(); });
+                                runFlyToCart($btn, function() {
+                                    if (typeof showFreeDeliveryModal === "function") {
+                                        showFreeDeliveryModal(data);
+                                    } else if (typeof openSidebarCart === "function") {
+                                        openSidebarCart();
+                                    }
+                                });
                             }
                         },
                     });
-                }
-                if(checkout){
-                    window.location.href = '<?php echo e(route('customer.checkout')); ?>'; 
                 }
             });
             $(document).on("click", ".cart_store", function (e) {
@@ -1384,12 +1387,13 @@ document.getElementById("sidebarCartOverlay")?.addEventListener("click", closeSi
                             cart_count();
                             mobile_cart();
                             if (typeof sidebarCartRefresh === "function") sidebarCartRefresh();
-                            var isOrderNow = $btn.is('[name="order_now"]') || $btn.hasClass('order_now_btn');
-                            if (isOrderNow) {
-                                window.location.href = '<?php echo e(route('customer.checkout')); ?>';
-                                return;
-                            }
-                            runFlyToCart($btn, function() { if (typeof openSidebarCart === "function") openSidebarCart(); });
+                            runFlyToCart($btn, function() {
+                                if (typeof showFreeDeliveryModal === "function") {
+                                    showFreeDeliveryModal(data);
+                                } else if (typeof openSidebarCart === "function") {
+                                    openSidebarCart();
+                                }
+                            });
                         } else {
                             toastr.error(data && data.message ? data.message : 'Failed');
                         }
@@ -2382,6 +2386,7 @@ document.getElementById("sidebarCartOverlay")?.addEventListener("click", closeSi
 })();
 </script>
 
+<?php echo $__env->make('frontEnd.layouts.partials.free-delivery-modal', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 <?php echo $__env->make('frontEnd.layouts.partials.deferred-tracking', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
     </body>

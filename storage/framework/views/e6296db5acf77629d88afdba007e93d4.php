@@ -269,93 +269,69 @@ body {
         .sidebar{width:100%;border-right:none;border-bottom:1px solid #eee;}
         .main{padding:16px;}
     }
-    /* প্রোডাক্ট কার্ডের বাটন কন্টেইনার */
+    /* প্রোডাক্ট কার্ডের বাটন কন্টেইনার (একক বাটন) */
     .product_item .pro_btn{
-        display:flex;
-        align-items:stretch;
-        gap:6px;                 /* দুই বাটনের মাঝে ছোট গ্যাপ */
-        margin-top:6px;
-        width:100%;
+        display: block !important;
+        width: 100% !important;
+        margin-top: 8px !important;
     }
 
     /* প্রো_btn এর সরাসরি সন্তান form / anchor */
     .product_item .pro_btn > form,
     .product_item .pro_btn > a{
-        margin:0;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: none !important;
+        margin: 0 !important;
     }
 
-    /* বাম দিকের বড় “অর্ডার করুন” বাটন – পুরো জায়গা নেবে */
-    .product_item .pro_btn > form:first-child,
-    .product_item .pro_btn > a.order-btn-link{
-        flex:1 1 auto;
-    }
-
-    /* ডান পাশের ছোট কার্ট বাটন – ফিক্সড width */
-    .product_item .pro_btn > form:last-child,
-    .product_item .pro_btn > a.cart-icon-link{
-        flex:0 0 44px;
-        max-width:44px;
-    }
-
-    /* অর্ডার বাটনের ডিজাইন */
+    /* একক "কার্টে যোগ করুন" বাটন */
+    .product_item .cart-btn-full,
+    .product_item .pro_btn .cart-btn-full,
     .product_item .order-btn,
     .product_item .order-btn-link{
-        display:flex;
-        justify-content:center;
-        align-items:center;
-        width:100%;
-        height:40px;
-        padding:8px 12px;
-        background:#d32f2f;
-        color:#fff !important;
-        border-radius:4px;
-        font-size:14px;
-        font-weight:600;
-        cursor:pointer;
-        font-family:"Potro Sans Bangla",sans-serif;
-        transition:all .2s ease;
-        text-align:center;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 38px !important;
+        padding: 6px 12px !important;
+        background: <?php echo e($generalsetting->primary_color ?? '#000000'); ?> !important;
+        color: #fff !important;
+        border: none !important;
+        border-radius: 4px !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        font-family: "Potro Sans Bangla", sans-serif !important;
+        text-align: center !important;
+        text-decoration: none !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        box-sizing: border-box !important;
+        transition: all .2s ease !important;
     }
+    .product_item .cart-btn-full:hover,
+    .product_item .pro_btn .cart-btn-full:hover,
     .product_item .order-btn:hover,
     .product_item .order-btn-link:hover{
-        background:#b71c1c;
-        border-color:#b71c1c;
-        color:#fff !important;
+        opacity: 0.88 !important;
+        background: #222222 !important;
+        color: #fff !important;
     }
-
-    /* কার্ট আইকন বাটন */
-    .product_item .cart-icon-btn,
-    .product_item .cart-icon-link{
-        display:flex;
-        justify-content:center;
-        align-items:center;
-        width:100%;
-        height:40px;
-        background:#fff;
-        border-radius:4px;
-        cursor:pointer;
-        transition:all .2s ease;
-    }
-    .product_item .cart-icon-btn i,
-    .product_item .cart-icon-link i{
-        font-size:18px;
-        color:#fff;
-    }
-    .product_item .cart-icon-btn:hover,
-    .product_item .cart-icon-link:hover{
-        background:#d32f2f;
-        border-color:#d32f2f;
-    }
-    .product_item .cart-icon-btn:hover i,
-    .product_item .cart-icon-link:hover i{
-        color:#fff;
+    .product_item .cart-btn-full i,
+    .product_item .pro_btn i{
+        font-size: 14px !important;
+        color: #fff !important;
     }
 
     /* আগের গ্লোবাল প্রো_btn বাটন স্টাইল সামান্য ওভাররাইড */
     .product_item .pro_btn button{
-        width:100%;
-        border-radius:4px;
-        background: <?php echo e($generalsetting->primary_color); ?>;
+        width: 100% !important;
+        border-radius: 4px !important;
+        background: <?php echo e($generalsetting->primary_color ?? '#000000'); ?> !important;
     }
 /*==== COMMON CSS START ====*/
 @font-face {
@@ -1778,14 +1754,21 @@ section.slider-section {
 }
 
 .add_cart_btn {
-    color: #fff;
-    background-color: <?php echo e($generalsetting->primary_color); ?>;
-    border: 1px solid <?php echo e($generalsetting->primary_color); ?>;
-    border-radius: 0;
-    width: 50%;
-    height: 45px;
-    margin-top: 10px;
-    border-radius: 5px;
+    color: #fff !important;
+    background-color: <?php echo e($generalsetting->primary_color ?? '#000000'); ?> !important;
+    border: 1px solid <?php echo e($generalsetting->primary_color ?? '#000000'); ?> !important;
+    width: 100% !important;
+    height: 45px !important;
+    margin-top: 10px !important;
+    border-radius: 5px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    gap: 8px !important;
+    font-family: "Potro Sans Bangla", sans-serif !important;
+    transition: all .2s ease !important;
 }
 
 .call_now_btn {
@@ -1802,8 +1785,9 @@ section.slider-section {
 .add_cart_btn:hover,
 .add_cart_btn:active {
     color: #fff !important;
-    background-color: #087bce !important;
-    border-color: #087bce !important;
+    background-color: #222222 !important;
+    border-color: #222222 !important;
+    opacity: 0.9 !important;
 }
 
 .features {

@@ -78,6 +78,11 @@ class ShoppingController extends Controller
      */
     public static function hasAllFreeDeliveryProducts()
     {
+        $rawSubtotal = (float) str_replace([',', ' '], '', Cart::instance('shopping')->subtotal());
+        if ($rawSubtotal >= 1000) {
+            return true;
+        }
+
         $productIds = Cart::instance('shopping')->content()
             ->pluck('id')
             ->unique()
@@ -147,7 +152,23 @@ class ShoppingController extends Controller
             ],
         ]);
 
-        return response()->json($cartinfo);
+        $rawSubtotal = (float) str_replace([',', ' '], '', Cart::instance('shopping')->subtotal());
+        $freeDeliveryThreshold = 1000;
+        $remainingForFree = max(0, $freeDeliveryThreshold - $rawSubtotal);
+        $isFreeDelivery = $rawSubtotal >= $freeDeliveryThreshold;
+
+        return response()->json([
+            'success'                 => true,
+            'cartinfo'                => $cartinfo,
+            'subtotal'                => $rawSubtotal,
+            'formatted_subtotal'      => number_format($rawSubtotal, 0),
+            'free_delivery_threshold' => $freeDeliveryThreshold,
+            'remaining_for_free'      => $remainingForFree,
+            'is_free_delivery'        => $isFreeDelivery,
+            'cart_count'              => Cart::instance('shopping')->count(),
+            'product_name'            => $productInfo->name,
+            'product_image'           => asset($productImage),
+        ]);
     }
 
     // 🟢 Apply coupon

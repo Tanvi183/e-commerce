@@ -51,4 +51,18 @@ php artisan serve
 - [x] SSH key configured and authorized on cPanel (`cloudzenhost.com`).
 - [x] Codebase pulled and extracted locally to `C:\Users\Tanvi\Desktop\oversizebazar`.
 - [x] Configure local `.env` database connection (`oversize_ecommerce` on Laragon MySQL).
-- [ ] Run `composer install` & `npm install`.
+- [x] Run `composer install` & `npm install`.
+- [x] Verified and documented Admin credentials (`admin@gmail.com` / `12345678`).
+- [x] Redesigned and modernized Admin Login Portal (`resources/views/backEnd/auth/login.blade.php`).
+- [x] Added customer address field (`আপনার ঠিকানা লিখুন`) to registration form & backend persistence (`register.blade.php` and `CustomerController.php`).
+- [x] Redesigned product card action buttons: Replaced dual "অর্ডার করুন" and cart icon buttons with a unified, full-width "কার্টে যোগ করুন" button across all storefront pages (`index`, `shop`, `category`, `subcategory`, `childcategory`, `brand`, `vendor-shop`, `hotdeals`, `search`, and `details`).
+- [x] Updated Product Details Page: Removed "অর্ডার করুন" button and unified action into a single full-width "কার্টে যোগ করুন" button with seamless AJAX cart drawer integration (`details.blade.php`, `style.blade.php`).
+- [x] Implemented 1000 TK Free Delivery Condition & Popup Flow: Clicking "কার্টে যোগ করুন" (on storefront cards & single product details) now keeps customer on the same page, adds product to cart, shows interactive Free Delivery popup (calculating `1000 - subtotal` remaining or celebrating unlocked free delivery), and applies ৳0 delivery charge at checkout when subtotal >= 1000 TK (`free-delivery-modal.blade.php`, `master.blade.php`, `FrontendController.php`, `ShoppingController.php`, `checkout.blade.php`).
+- [x] Checkout Enhancements (500 TK Minimum, Savings Banner, Fast Delivery & Trust Points):
+  - **Minimum Order Limit (500 TK):** Enforced on both frontend JS and backend controller; attempts to order below 500 TK pop up `#minOrderModal` blocking checkout and displaying remaining amount needed.
+  - **Product Savings Banner ("এত টাকা খরচ বাচলো:"):** Dynamically calculates `(old_price - price) * qty + discount` and prominently displays the total saved amount between "সর্বমোট" and "অর্ডার নিশ্চিত করুন".
+  - **Fast Delivery Option (+ ৳ 30):** Checkbox adds 30 TK to total amount when selected, reflects in summary breakdown, and tags `[⚡ ফাস্ট ডেলিভারি: +৳৩০]` in order records.
+  - **Simplified Checkout Fields:** Removed redundant division/district/upazila cascaded dropdowns so customers only enter Name, Phone, and Full Address.
+  - **Trust Guarantee Points:** Added the 3 exact guarantee/trust bullet points directly under the desktop and mobile "অর্ডার নিশ্চিত করুন" buttons (`checkout.blade.php`, `CustomerController.php`).
+
+

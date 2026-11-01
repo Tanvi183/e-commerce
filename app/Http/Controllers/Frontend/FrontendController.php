@@ -315,24 +315,42 @@ class FrontendController extends Controller
 
         Toastr::success('Product added to cart successfully', 'Success!');
 
+        $rawSubtotal = (float) str_replace([',', ' '], '', Cart::instance('shopping')->subtotal());
+        $freeDeliveryThreshold = 1000;
+        $remainingForFree = max(0, $freeDeliveryThreshold - $rawSubtotal);
+        $isFreeDelivery = $rawSubtotal >= $freeDeliveryThreshold;
+
         // AJAX এর জন্য JSON রিটার্ন
         if ($request->ajax() || $request->wantsJson()) {
             $line = $existingRow
                 ? Cart::instance('shopping')->get($existingRow->rowId)
                 : Cart::instance('shopping')->content()->last();
             return response()->json([
-                'success' => true,
-                'qty'     => $line ? (int) $line->qty : $requestedQty,
-                'price'   => $line ? (float) $line->price : $finalPrice,
+                'success'                 => true,
+                'qty'                     => $line ? (int) $line->qty : $requestedQty,
+                'price'                   => $line ? (float) $line->price : $finalPrice,
+                'subtotal'                => $rawSubtotal,
+                'formatted_subtotal'      => number_format($rawSubtotal, 0),
+                'free_delivery_threshold' => $freeDeliveryThreshold,
+                'remaining_for_free'      => $remainingForFree,
+                'is_free_delivery'        => $isFreeDelivery,
+                'cart_count'              => Cart::instance('shopping')->count(),
+                'product_name'            => $product->name,
+                'product_image'           => asset(optional($product->image)->image ?? 'public/uploads/default.webp'),
             ]);
         }
 
-        // order_now থাকলে checkout এ পাঠাও
-        if ($request->has('order_now')) {
-            return redirect()->route('customer.checkout');
-        }
-
-        return redirect()->back();
+        return redirect()->back()->with('cart_added_popup', [
+            'subtotal'                => $rawSubtotal,
+            'free_delivery_threshold' => $freeDeliveryThreshold,
+            'remaining_for_free'      => $remainingForFree,
+            'is_free_delivery'        => $isFreeDelivery,
+            'cart_count'              => Cart::instance('shopping')->count(),
+            'product_name'            => $product->name,
+            'product_image'           => asset(optional($product->image)->image ?? 'public/uploads/default.webp'),
+            'price'                   => $finalPrice,
+            'qty'                     => $requestedQty,
+        ]);
     }
 
     // ===========================
