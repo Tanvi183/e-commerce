@@ -35,7 +35,7 @@ class OrderStatusController extends Controller
     
     public function edit($id)
     {
-        $edit_data = OrderStatus::find($id);
+        $edit_data = OrderStatus::findOrFail($id);
         return view('backEnd.orderstatus.edit',compact('edit_data'));
     }
     

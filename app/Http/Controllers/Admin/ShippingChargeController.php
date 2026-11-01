@@ -43,7 +43,7 @@ class ShippingChargeController extends Controller
 
     public function edit($id)
     {
-        $edit_data = ShippingCharge::find($id);
+        $edit_data = ShippingCharge::findOrFail($id);
         return view('backEnd.shippingcharge.edit', compact('edit_data'));
     }
 

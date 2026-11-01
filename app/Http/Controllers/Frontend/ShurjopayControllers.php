@@ -52,6 +52,12 @@ class ShurjopayControllers extends Controller
         $orderIdFromGateway = $data[0]->value1 ?? $data[0]->id;
 
         $order = Order::where('id', $orderIdFromGateway)->firstOrFail();
+
+        if ((float) ($data[0]->amount ?? 0) + 0.01 < $order->gatewayPayable()) {
+            Toastr::error('Failed', 'Paid amount does not match the order');
+            return redirect()->route('customer.account');
+        }
+
         $order->order_status = 2;      // accepted/processing ইত্যাদি
         $order->payment_status = 'paid';
         $order->save();
@@ -129,6 +135,7 @@ class ShurjopayControllers extends Controller
 
     public function payment_cancel(Request $request)
     {
+        \App\Helpers\OrderHelper::releaseFailedPayment(Order::find(Session::get('gateway_order_id')));
         Toastr::error('Your payment cancelled', 'Cancelled!');
         return redirect()->route('home');
     }

@@ -60,7 +60,7 @@ class ChildcategoryController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Childcategory::find($id);
+        $edit_data = Childcategory::findOrFail($id);
         $categories = Subcategory::select('id','subcategoryName')->get();
         return view('backEnd.childcategory.edit',compact('edit_data','categories'));
     }

@@ -37,7 +37,7 @@ class UddoktaPayController extends Controller
             return redirect()->route('reseller.dashboard')->with('error', 'Unauthorized.');
         }
 
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(config('services.uddoktapay.api_key'), config('services.uddoktapay.api_url'));
         try {
             $checkoutRequest = CheckoutRequest::make()
                 ->setFullName($user->name ?? 'Reseller')
@@ -83,20 +83,12 @@ class UddoktaPayController extends Controller
         // ======================================================
         // 🔥 FIXED: সেশন থেকে এমাউন্ট চেক (এডভান্স বা ফুল)
         // ======================================================
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = (float) Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = (float) $order->customer_payable_amount;
-        } else {
-            // সেশনে না পেলে ডিফল্ট ফুল এমাউন্ট
-            $amount = (float) $order->amount;
-        }
+        $amount = $order->gatewayPayable();
 
         Log::info("UddoktaPay checkout for order {$order->id} with amount={$amount}");
 
         // উদ্যোক্তা পে ইনিশিয়ালাইজ
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(config('services.uddoktapay.api_key'), config('services.uddoktapay.api_url'));
 
         try {
             $checkoutRequest = CheckoutRequest::make()
@@ -136,7 +128,7 @@ class UddoktaPayController extends Controller
      */
     public function verify(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(config('services.uddoktapay.api_key'), config('services.uddoktapay.api_url'));
 
         try {
             $response = $uddoktapay->verify($request);
@@ -155,7 +147,7 @@ class UddoktaPayController extends Controller
             }
 
             // ✅ পেমেন্ট সফল
-            if ($response->success()) {
+            if ($response->success() && (float) $response->amount() + 0.01 >= $order->gatewayPayable()) {
                 $order->payment_status  = 'paid';
                 $order->payment_gateway = 'uddoktapay';
                 $order->save();
@@ -242,9 +234,9 @@ class UddoktaPayController extends Controller
                                  ->with('success', 'Payment Successful! Your digital downloads are ready.');
             } else {
                 // ❌ ব্যর্থ পেমেন্ট
-                $order->payment_status  = 'failed';
                 $order->payment_gateway = 'uddoktapay';
                 $order->save();
+                \App\Helpers\OrderHelper::releaseFailedPayment($order);
 
                 $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
                 return redirect()->route($redirectRoute, $order->id)
@@ -262,6 +254,9 @@ class UddoktaPayController extends Controller
      */
     public function cancel()
     {
+        $order = Order::find(Session::get('gateway_order_id'));
+        \App\Helpers\OrderHelper::releaseFailedPayment($order);
+
         return redirect()->route('customer.account')
                          ->with('error', 'Payment cancelled by user.');
     }
@@ -313,8 +308,13 @@ class UddoktaPayController extends Controller
      */
     public function ipn(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
-        $response   = $uddoktapay->ipn($request);
+        $uddoktapay = UddoktaPay::make(config('services.uddoktapay.api_key'), config('services.uddoktapay.api_url'));
+        try {
+            $response = $uddoktapay->ipn($request);
+        } catch (\Throwable $e) {
+            Log::warning('UddoktaPay IPN rejected: ' . $e->getMessage());
+            return response()->json(['received' => false], 400);
+        }
 
         if ($response->success()) {
             $metadata = $response->metadata();
@@ -344,7 +344,7 @@ class UddoktaPayController extends Controller
             $order_id = $metadata['order_id'] ?? null;
             $order    = Order::where('id', $order_id)->first();
 
-            if ($order && $order->payment_status != 'paid') {
+            if ($order && $order->payment_status != 'paid' && (float) $response->amount() + 0.01 >= $order->gatewayPayable()) {
                 $order->payment_status  = 'paid';
                 $order->payment_gateway = 'uddoktapay';
                 $order->save();

@@ -43,7 +43,7 @@ class BrandController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Brand::find($id);
+        $edit_data = Brand::findOrFail($id);
         return view('backEnd.brand.edit',compact('edit_data'));
     }
     

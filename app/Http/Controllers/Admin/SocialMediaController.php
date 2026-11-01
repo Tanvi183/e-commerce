@@ -42,7 +42,7 @@ class SocialMediaController extends Controller
     
     public function edit($id)
     {
-        $edit_data = SocialMedia::find($id);
+        $edit_data = SocialMedia::findOrFail($id);
         return view('backEnd.socialmedia.edit',compact('edit_data'));
     }
     

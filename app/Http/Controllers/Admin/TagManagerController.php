@@ -36,7 +36,7 @@ class TagManagerController extends Controller
     
     public function edit($id)
     {
-        $edit_data = GoogleTagManager::find($id);
+        $edit_data = GoogleTagManager::findOrFail($id);
         return view('backEnd.tagmanager.edit',compact('edit_data'));
     }
     

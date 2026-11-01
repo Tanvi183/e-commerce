@@ -119,4 +119,45 @@ class Order extends Model
     {
         return $this->refunds()->whereIn('status', ['pending', 'approved'])->exists();
     }
+
+    /** Amount a hosted gateway must collect for this order; never read from the session. */
+    public function gatewayPayable(): float
+    {
+        $snapshot = (float) optional($this->payment)->manual_payable_snapshot;
+        if ($snapshot > 0) {
+            return $snapshot;
+        }
+
+        return (float) ($this->customer_payable_amount ?: $this->amount);
+    }
+
+    public static function newInvoiceId(): string
+    {
+        do {
+            $id = (string) random_int(10000000, 99999999);
+        } while (self::where('invoice_id', $id)->exists());
+
+        return $id;
+    }
+
+    protected static function booted(): void
+    {
+        // A completed order that gets cancelled must take its revenue back out of the fund.
+        static::updated(function (Order $order) {
+            if (! $order->wasChanged('order_status') || (int) $order->order_status !== 11) {
+                return;
+            }
+            $net = FundTransaction::saleNet($order->id);
+            if ($net > 0) {
+                FundTransaction::create([
+                    'direction'  => 'out',
+                    'source'     => 'sale',
+                    'source_id'  => $order->id,
+                    'amount'     => $net,
+                    'note'       => 'Order cancelled (#' . $order->invoice_id . ') - revenue reversed',
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        });
+    }
 }

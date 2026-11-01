@@ -74,9 +74,14 @@ class LoginController extends Controller
             return redirect()->back()->with('error', 'You do not have permission to access this system.');
         }
 
-        // ✅ Allowed - proceed to admin dashboard
-        AdminOrderNotification::flagAfterLogin();
-        return redirect()->intended($this->redirectPath());
+        if ($roleColumn === 'admin') {
+            AdminOrderNotification::flagAfterLogin();
+            return redirect()->intended($this->redirectPath());
+        }
+
+        // Deny by default: an account with no role has no panel access.
+        Auth::guard('admin')->logout();
+        return redirect()->back()->with('error', 'You do not have permission to access this system.');
     }
 
     /**

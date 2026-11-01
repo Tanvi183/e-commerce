@@ -64,7 +64,7 @@ class SubcategoryController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Subcategory::find($id);
+        $edit_data = Subcategory::findOrFail($id);
         $categories = Category::select('id','name')->get();
         return view('backEnd.subcategory.edit',compact('edit_data','categories'));
     }

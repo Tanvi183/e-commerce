@@ -19,7 +19,7 @@ class AdminComplaintController extends Controller
 
         // ✅ AJAX request হলে শুধু table অংশ return করবে
         if ($request->ajax()) {
-            return view('backEnd.complaints.partials.table', compact('complaints'))->render();
+            return view('backEnd.complaints.index', compact('complaints'))->render();
         }
 
         // ✅ Normal page load

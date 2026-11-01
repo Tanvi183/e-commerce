@@ -120,10 +120,18 @@ class ShoppingController extends Controller
     public function addTocartGet($id, Request $request)
     {
         $qty = 1;
-        $productInfo = Product::find($id);
+        $productInfo = Product::where(['id' => $id, 'status' => 1, 'approval_status' => 'approved'])->first();
 
         if (!$productInfo) {
-            return response()->json(['error' => 'Product not found']);
+            return response()->json(['success' => false, 'message' => 'Product not found'], 404);
+        }
+
+        if ((int) $productInfo->is_digital !== 1 && (int) $productInfo->stock < 1) {
+            return response()->json(['success' => false, 'message' => 'এই পণ্যটি বর্তমানে স্টক আউট।'], 422);
+        }
+
+        if (\App\Http\Controllers\Frontend\FrontendController::orderLimitReached($productInfo->id, $request)) {
+            return response()->json(['success' => false, 'message' => 'Order limit exceeded'], 422);
         }
 
         $productImage = DB::table('productimages')
@@ -171,6 +179,50 @@ class ShoppingController extends Controller
         ]);
     }
 
+        private static function couponError(Coupon $coupon, float $subtotal): ?string
+    {
+        if ($coupon->min_purchase && $subtotal < $coupon->min_purchase) {
+            return "Minimum purchase ৳{$coupon->min_purchase} required";
+        }
+        if ($coupon->usage_limit && \App\Models\Order::where('coupon_code', $coupon->code)->count() >= $coupon->usage_limit) {
+            return 'Coupon usage limit reached';
+        }
+
+        return null;
+    }
+
+    private static function couponDiscount(Coupon $coupon, float $subtotal): float
+    {
+        $discount = $coupon->type == 'percent' ? $subtotal * ($coupon->value / 100) : (float) $coupon->value;
+
+        return round(min($discount, $subtotal), 2);
+    }
+
+    /** Re-check the session coupon against the cart as it is now; drops it when it no longer applies. */
+    public static function currentDiscount(?float $subtotal = null): float
+    {
+        $code = Session::get('coupon_code');
+        if (!$code) {
+            Session::forget('discount');
+            return 0;
+        }
+
+        $subtotal ??= floatval(preg_replace('/[^\d.]/', '', Cart::instance('shopping')->subtotal()));
+        $coupon = Coupon::where('code', $code)->where('status', 1)->first();
+        $today = Carbon::now()->format('Y-m-d');
+
+        if (!$coupon || ($coupon->valid_from && $today < $coupon->valid_from)
+            || ($coupon->valid_to && $today > $coupon->valid_to) || self::couponError($coupon, $subtotal)) {
+            Session::forget(['coupon_code', 'discount']);
+            return 0;
+        }
+
+        $discount = self::couponDiscount($coupon, $subtotal);
+        Session::put('discount', $discount);
+
+        return $discount;
+    }
+
     // 🟢 Apply coupon
     public function applyCoupon(Request $request)
     {
@@ -198,17 +250,16 @@ class ShoppingController extends Controller
             preg_replace('/[^\d.]/', '', Cart::instance('shopping')->subtotal())
         );
 
-        if ($coupon->min_purchase && $subtotal < $coupon->min_purchase) {
-            Toastr::error("Minimum purchase ৳{$coupon->min_purchase} required", 'Error');
+        $error = self::couponError($coupon, $subtotal);
+        if ($error) {
+            Toastr::error($error, 'Error');
             return redirect()->back();
         }
 
-        $discount = $coupon->type == 'percent'
-            ? ($subtotal * ($coupon->value / 100))
-            : $coupon->value;
+        $discount = self::couponDiscount($coupon, $subtotal);
 
         Session::put('coupon_code', $coupon->code);
-        Session::put('discount', round($discount, 2));
+        Session::put('discount', $discount);
 
         Toastr::success("Coupon Applied! You saved ৳" . round($discount, 2), 'Success');
         return redirect()->back();
@@ -338,14 +389,16 @@ class ShoppingController extends Controller
     // 🟢 Remove from cart
     public function cart_remove(Request $request)
     {
-        Cart::instance('shopping')->update($request->id, 0);
+        if (Cart::instance('shopping')->content()->has($request->id)) {
+            Cart::instance('shopping')->update($request->id, 0);
+        }
         return $this->cartFragmentView($request);
     }
 
     // 🟢 Increment quantity
     public function cart_increment(Request $request)
     {
-        $item = Cart::instance('shopping')->get($request->id);
+        $item = Cart::instance('shopping')->content()->get($request->id);
         if (!$item) {
             return $this->cartFragmentView($request);
         }
@@ -359,7 +412,7 @@ class ShoppingController extends Controller
     // 🟢 Decrement quantity
     public function cart_decrement(Request $request)
     {
-        $item = Cart::instance('shopping')->get($request->id);
+        $item = Cart::instance('shopping')->content()->get($request->id);
         if (!$item) {
             return $this->cartFragmentView($request);
         }

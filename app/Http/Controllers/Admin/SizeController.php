@@ -41,7 +41,7 @@ class SizeController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Size::find($id);
+        $edit_data = Size::findOrFail($id);
         return view('backEnd.size.edit',compact('edit_data'));
     }
     

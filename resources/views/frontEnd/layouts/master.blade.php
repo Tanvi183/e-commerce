@@ -1343,6 +1343,9 @@ document.getElementById("sidebarCartOverlay")?.addEventListener("click", closeSi
                         type: "GET",
                         url: "{{url('add-to-cart')}}/" + id + "/" + qty,
                         dataType: "json",
+                        error: function (xhr) {
+                            toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Failed');
+                        },
                         success: function (data) {
                             if (data) {
                                 toastr.success('Success', 'Product add to cart successfully');

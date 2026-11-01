@@ -49,7 +49,7 @@ class BannerController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Banner::find($id);
+        $edit_data = Banner::findOrFail($id);
         $categories = BannerCategory::select('id','name')->get();
         return view('backEnd.banner.edit',compact('edit_data','categories'));
     }

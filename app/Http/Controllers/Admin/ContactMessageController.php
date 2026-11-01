@@ -36,7 +36,7 @@ class ContactMessageController extends Controller
 
         // AJAX pagination support
         if ($request->ajax()) {
-            return view('backEnd.contactMessage.partials.table', compact('messages'))->render();
+            return view('backEnd.contactMessage.index', compact('messages'))->render();
         }
 
         return view('backEnd.contactMessage.index', compact('messages'));

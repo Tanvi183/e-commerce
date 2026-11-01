@@ -141,7 +141,7 @@ class GeneralSettingController extends Controller
     
     public function edit($id)
     {
-        $edit_data = GeneralSetting::find($id);
+        $edit_data = GeneralSetting::findOrFail($id);
         return view('backEnd.settings.edit',compact('edit_data'));
     }
     

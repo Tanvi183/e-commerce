@@ -50,7 +50,7 @@ class ReviewController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Review::find($id);
+        $edit_data = Review::findOrFail($id);
         $products = Product::where(['status'=>1])->select('id','name')->get();
         return view('backEnd.review.edit',compact('edit_data','products'));
     }

@@ -538,13 +538,13 @@
         $hasAllFreeDelivery = \App\Http\Controllers\Frontend\ShoppingController::hasAllFreeDeliveryProducts();
         
         if ($requires_shipping && !$hasAllFreeDelivery) {
-            $shipping = Session::get('shipping') ? Session::get('shipping') : 0;
+            $shipping = \App\Support\DeliveryLocation::flatCharge();
         } else {
             $shipping = 0;
             Session::put('shipping', 0);
         }
 
-        $discount = Session::get('discount', 0);
+        $discount = \App\Http\Controllers\Frontend\ShoppingController::currentDiscount($subtotal);
         // ⭐ Grand Total Calculation - Free delivery হলে shipping charge 0
         $grand_total = $subtotal + $shipping - $discount;
 
@@ -1353,6 +1353,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const requiresShipping = @json($requires_shipping ?? false);
         const cartItems = @json($cartItemsForJs ?? []);
         const hasAllFreeDelivery = @json($hasAllFreeDelivery ?? false);
+        const flatShippingCharge = @json(\App\Support\DeliveryLocation::flatCharge());
 
         // ⭐ Free Delivery Check Function (১,০০০ টাকার শর্ত ও ফ্রি ডেলিভারি প্রোডাক্ট)
         function checkFreeDelivery() {
@@ -1376,7 +1377,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function districtChargeFromSelect() {
             if (!$('#checkout_district').length || !$('#checkout_district').val()) {
-                return 0;
+                return flatShippingCharge;
             }
             return parseFloat($('#checkout_district option:selected').attr('data-charge')) || 0;
         }

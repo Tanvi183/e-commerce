@@ -93,14 +93,11 @@ class BkashController extends Controller
     {      
         $order = Order::where('id',$request->order_id)->firstOrFail();
 
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = $order->customer_payable_amount;
-        } else {
-            $amount = $order->amount;
+        if ($order->payment_status === 'paid') {
+            return redirect()->route($order->reseller_profit ? 'reseller.order.success' : 'customer.order_success', $order->id);
         }
+
+        $amount = $order->gatewayPayable();
 
         $orderId = $order->id;
         $token = $this->grant();
@@ -116,7 +113,7 @@ class BkashController extends Controller
             'X-APP-Key:'.$this->app_key
         ];
 
-        $baseUrl = rtrim(env('APP_URL'), '/');
+        $baseUrl = rtrim(config('app.url'), '/');
         $callbackURL = $baseUrl . '/bkash/checkout-url/callback?orderId=' . $orderId;
 
         $body_data = [
@@ -126,7 +123,7 @@ class BkashController extends Controller
             'amount'            => $amount,
             'currency'          => 'BDT',
             'intent'            => 'sale',
-            'merchantInvoiceNumber' => "Inv" . Str::random(10),
+            'merchantInvoiceNumber' => 'ORD' . $orderId . '-' . Str::random(8),
         ];
 
         $body_data_json = json_encode($body_data);
@@ -169,42 +166,38 @@ class BkashController extends Controller
     public function callback(Request $request)
     {
         $allRequest = $request->all();
-        
-        if(isset($allRequest['status']) && $allRequest['status'] == 'failure'){
-            Toastr::error('Opps, Your bkash payment failed', 'Failed!');
-            $order = Order::find($allRequest['orderId']);
-            $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
 
-        }else if(isset($allRequest['status']) && $allRequest['status'] == 'cancel'){
-            Toastr::error('Opps, Your bkash payment cancelled', 'Cancelled!');
-            $order = Order::find($allRequest['orderId']);
-            $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
+        $order = Order::find($allRequest['orderId'] ?? 0);
+        if (! $order) {
+            abort(404);
+        }
+        $redirectRoute = $order->reseller_profit ? 'reseller.order.success' : 'customer.order_success';
 
-        }else{
-            
-            $response = $this->execute($allRequest['paymentID']);
-            $arr = json_decode($response,true);
-
-            if(array_key_exists("statusCode",$arr) && $arr['statusCode'] != '0000'){
-                Toastr::error('Opps, Your bkash payment failed', 'Failed!');
-                $order = Order::find($allRequest['orderId']);
-                $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-                return redirect()->route($redirectRoute, $allRequest['orderId']);
-
-            }else if(array_key_exists("message",$arr)){
-                sleep(1);
-                $queryResponse = $this->query($allRequest['paymentID']);
-                $order = Order::find($allRequest['orderId']);
-                $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-                return redirect()->route($redirectRoute, $allRequest['orderId']);
+        if (in_array($allRequest['status'] ?? '', ['failure', 'cancel'], true)) {
+            // শুধু যে সেশন অর্ডারটি করেছে সে-ই বাতিল করতে পারবে
+            if ((int) Session::get('gateway_order_id') === (int) $order->id) {
+                \App\Helpers\OrderHelper::releaseFailedPayment($order);
             }
-            
-            // Payment Successful Logic
-            $queryResponse = $this->query($allRequest['paymentID']);
-            
-            // ✅ ফিক্স ১: Order Status Update
+            Toastr::error('Opps, Your bkash payment was not completed', 'Failed!');
+            return redirect()->route($redirectRoute, $order->id);
+        }
+
+        if ($order->payment_status === 'paid') {
+            return redirect()->route($redirectRoute, $order->id);
+        }
+
+        $arr = json_decode((string) $this->execute($allRequest['paymentID'] ?? ''), true);
+        $invoiceMatches = str_starts_with((string) ($arr['merchantInvoiceNumber'] ?? ''), 'ORD' . $order->id . '-');
+        $paidEnough = (float) ($arr['amount'] ?? 0) + 0.01 >= $order->gatewayPayable();
+
+        if (! is_array($arr) || ($arr['statusCode'] ?? '') !== '0000' || ($arr['transactionStatus'] ?? '') !== 'Completed'
+            || ! $invoiceMatches || ! $paidEnough) {
+            \Log::warning('bKash callback rejected', ['order_id' => $order->id, 'status' => $arr['statusCode'] ?? null, 'invoice_matches' => $invoiceMatches, 'paid_enough' => $paidEnough]);
+            Toastr::error('Opps, Your bkash payment failed', 'Failed!');
+            return redirect()->route($redirectRoute, $order->id);
+        }
+
+        // ✅ ফিক্স ১: Order Status Update
             $order = Order::where('id',$allRequest['orderId'])->first();
             
             // আপনার ডাটাবেসে 'status' কলাম নেই, তাই 'order_status' ব্যবহার করা হয়েছে।
@@ -302,10 +295,9 @@ if($order) {
             Toastr::success('Thanks, Your bkash payment successfully done', 'Success!');
             $order = Order::find($allRequest['orderId']);
             $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
-        }
+            return redirect()->route($redirectRoute, $order->id);
     }
- 
+
     // Refund methods remain same...
     public function getRefund(Request $request)
     {

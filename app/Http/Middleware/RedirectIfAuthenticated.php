@@ -25,7 +25,7 @@ class RedirectIfAuthenticated
             if (Auth::guard($guard)->check()) {
                 
                 // ১. যদি অ্যাডমিন লগইন করা থাকে, তাকে অ্যাডমিন ড্যাশবোর্ডে পাঠাবে
-                if ($guard === 'admin') {
+                if ($guard === 'admin' || $guard === null) {
                     return redirect()->route('admin.dashboard');
                 }
 
@@ -35,8 +35,8 @@ class RedirectIfAuthenticated
 
                 // ২. যদি সাধারণ ইউজার লগইন করা থাকে, তাকে ইউজার ড্যাশবোর্ডে পাঠাবে
                 // (সাধারণত 'web' হলো ডিফল্ট ইউজার গার্ড)
-                if ($guard === 'web' || $guard === null) {
-                    return redirect()->route('user.dashboard');
+                if ($guard === 'web') {
+                    return redirect()->route('home');
                 }
             }
         }

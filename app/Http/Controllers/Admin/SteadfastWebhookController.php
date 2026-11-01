@@ -213,7 +213,7 @@ class SteadfastWebhookController extends Controller
             ?? Courierapi::where('type', 'steadfast')->first();
 
         if (! $cfg || empty(trim((string) $cfg->token))) {
-            return true;
+            return false;
         }
 
         $expected = trim((string) $cfg->token);

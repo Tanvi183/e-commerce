@@ -53,7 +53,7 @@ class ContactController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Contact::find($id);
+        $edit_data = Contact::findOrFail($id);
         return view('backEnd.contact.edit',compact('edit_data'));
     }
     

@@ -27,6 +27,10 @@ class RedXWebhookController extends Controller
      */
     public function handleWebhook(Request $request)
     {
+        if (! $this->authorizeWebhook($request)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
+        }
+
         try {
             // Log incoming webhook
             Log::info('RedX Webhook Received', [
@@ -356,5 +360,18 @@ class RedXWebhookController extends Controller
                 'error' => $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * RedX webhook URL must carry the token saved on the RedX courier settings:
+     * /api/redx/webhook?token=... (or Authorization: Bearer ...). Fails closed.
+     */
+    private function authorizeWebhook(Request $request): bool
+    {
+        $expected = trim((string) optional(\App\Models\Courierapi::where('type', 'redx')->first())->token);
+        $expected = preg_replace('/^Bearer\s+/i', '', $expected);
+        $provided = (string) ($request->bearerToken() ?? $request->query('token', ''));
+
+        return $expected !== '' && $provided !== '' && hash_equals($expected, $provided);
     }
 }

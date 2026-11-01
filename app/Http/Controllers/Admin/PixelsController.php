@@ -33,7 +33,7 @@ class PixelsController extends Controller
     
     public function edit($id)
     {
-        $edit_data =EcomPixel::find($id);
+        $edit_data =EcomPixel::findOrFail($id);
         return view('backEnd.pixels.edit',compact('edit_data'));
     }
     

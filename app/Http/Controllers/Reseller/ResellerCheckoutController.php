@@ -382,7 +382,7 @@ class ResellerCheckoutController extends Controller
 
         // Create order
         $order = Order::create([
-            'invoice_id' => rand(11111, 99999),
+            'invoice_id' => \App\Models\Order::newInvoiceId(),
             'amount' => $grandTotal,
             'shipping_charge' => $shippingfee,
             'customer_id' => $customer->id,

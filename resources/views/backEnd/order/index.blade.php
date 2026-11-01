@@ -954,9 +954,9 @@ $(document).ready(function(){
         }
 
         $.ajax({
-           type: 'GET',
+           type: 'POST',
            url: url,
-           data: { order_ids: order_ids },
+           data: { _token: '{{ csrf_token() }}', order_ids: order_ids },
            success: function(res){
                if(res.status == 'success'){
                    toastr.success(res.message);

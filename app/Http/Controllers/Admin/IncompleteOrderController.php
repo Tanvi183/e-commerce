@@ -102,7 +102,7 @@ class IncompleteOrderController extends Controller
             }
 
             $order                  = new Order();
-            $order->invoice_id      = rand(11111, 99999);
+            $order->invoice_id      = \App\Models\Order::newInvoiceId();
             $order->amount          = $grandTotal;
             $order->discount        = $discount;
             $order->shipping_charge = $shippingAmount;

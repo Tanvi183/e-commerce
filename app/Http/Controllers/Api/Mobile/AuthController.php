@@ -41,7 +41,8 @@ class AuthController extends Controller
                 'email' => $request->email,
                 'phone' => $request->phone,
                 'password' => Hash::make($request->password),
-                'status' => 1,
+                'slug' => \Illuminate\Support\Str::slug($request->name),
+                'status' => 'active',
             ]);
 
             // Create token
@@ -110,7 +111,7 @@ class AuthController extends Controller
             ], 401);
         }
 
-        if ($customer->status != 1) {
+        if (! in_array(strtolower((string) $customer->status), ['active', '1'], true)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Account is inactive. Please contact support.'

@@ -671,6 +671,20 @@ class ProductController extends Controller
         return response()->json(['status' => 'success', 'message' => 'Products updated successfully']);
     }
 
+        public function active(Request $request)
+    {
+        Product::findOrFail($request->hidden_id)->update(['status' => 1]);
+        Toastr::success('Success', 'Product active successfully');
+        return redirect()->back();
+    }
+
+    public function inactive(Request $request)
+    {
+        Product::findOrFail($request->hidden_id)->update(['status' => 0]);
+        Toastr::success('Success', 'Product inactive successfully');
+        return redirect()->back();
+    }
+
     public function update_status(Request $request)
     {
         $request->validate([

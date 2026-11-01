@@ -25,7 +25,8 @@ class CouponController extends Controller
         $request->validate([
             'code' => 'required|unique:coupons',
             'type' => 'required',
-            'value' => 'required|numeric|min:1',
+            'value' => 'required|numeric|min:1' . ($request->type === 'percent' ? '|max:100' : ''),
+            'usage_limit' => 'nullable|integer|min:1',
         ]);
 
         Coupon::create($request->all());

@@ -61,14 +61,11 @@ class AamarPayController extends Controller
         $phone = $shipping->phone ?? ($customer->phone ?? '01700000000');
 
         // Get amount from session (advance payment) or order
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = (float) Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = (float) $order->customer_payable_amount;
-        } else {
-            $amount = (float) $order->amount;
+        if ($order->payment_status === 'paid') {
+            return $this->orderRedirect($order);
         }
+
+        $amount = $order->gatewayPayable();
 
         Log::info("aamarPay checkout for order {$order->id} with amount={$amount}");
 
@@ -77,7 +74,7 @@ class AamarPayController extends Controller
         $tran_id = substr($tran_id, 0, 32); // Ensure max 32 chars
 
         // Base URL for callbacks – বর্তমান সাইটের URL ব্যবহার করলে APP_URL ভুল থাকলেও ক্যালব্যাক ঠিক যাবে
-        $baseUrl = rtrim(env('APP_URL') ?: request()->getSchemeAndHttpHost(), '/');
+        $baseUrl = rtrim(config('app.url') ?: request()->getSchemeAndHttpHost(), '/');
 
         $successUrl = $baseUrl . '/aamarpay/success';
         $failUrl = $baseUrl . '/aamarpay/fail';
@@ -173,7 +170,7 @@ class AamarPayController extends Controller
         Log::info('aamarPay Success Callback', $request->all());
 
         // সেশন হারালেও ক্যালব্যাকে opt_a দিয়ে অর্ডার মিলবে (পেমেন্ট গেটওয়ে রিডাইরেক্টে সেশন অনেক সময় থাকে না)
-        $orderId = Session::get('aamarpay_order_id') ?? $request->opt_a ?? $request->value1 ?? null;
+        $orderId = $request->opt_a ?? Session::get('aamarpay_order_id') ?? null;
         $orderId = $orderId ? (int) $orderId : null;
 
         if (!$orderId) {
@@ -189,12 +186,12 @@ class AamarPayController extends Controller
             return redirect()->route('customer.account');
         }
 
-        // Check payment status from callback
-        $statusCode = $request->status_code ?? null;
-        $payStatus = $request->pay_status ?? null;
+        if ($order->payment_status === 'paid') {
+            return $this->orderRedirect($order);
+        }
 
-        // Status code: 2 = successful, 0 = initiated, 3 = expired, 7 = failed
-        if ($statusCode == '2' && strtolower($payStatus) == 'successful') {
+        // Callback data can be forged: the result always comes from aamarPay's server.
+        if ($this->isVerifiedPayment($order, (string) $request->mer_txnid)) {
             // Payment successful
             $order->payment_status = 'paid';
             $order->payment_gateway = 'aamarpay';
@@ -281,20 +278,18 @@ class AamarPayController extends Controller
             Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
 
             Toastr::success('Thanks, Your payment was successful!', 'Success!');
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $order->id);
+            return $this->orderRedirect($order);
 
         } else {
-            // Payment failed or pending
-            $order->payment_status = 'failed';
-            $order->payment_gateway = 'aamarpay';
-            $order->save();
+            // Payment failed or pending — only the session that placed the order may cancel it
+            if ((int) Session::get('gateway_order_id') === (int) $order->id) {
+                \App\Helpers\OrderHelper::releaseFailedPayment($order);
+            }
 
             Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
 
             Toastr::error('Payment failed or incomplete.', 'Failed!');
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $order->id);
+            return $this->orderRedirect($order);
         }
     }
 
@@ -305,17 +300,12 @@ class AamarPayController extends Controller
     {
         Log::info('aamarPay Fail Callback', $request->all());
 
-        $orderId = Session::get('aamarpay_order_id') ?? $request->opt_a ?? $request->value1 ?? null;
+        $orderId = $request->opt_a ?? Session::get('aamarpay_order_id') ?? null;
         $orderId = $orderId ? (int) $orderId : null;
-        $order = null;
+        $order = $orderId ? Order::where('id', $orderId)->first() : null;
 
-        if ($orderId) {
-            $order = Order::where('id', $orderId)->first();
-            if ($order) {
-                $order->payment_status = 'failed';
-                $order->payment_gateway = 'aamarpay';
-                $order->save();
-            }
+        if ($order && (int) Session::get('gateway_order_id') === (int) $order->id) {
+            \App\Helpers\OrderHelper::releaseFailedPayment($order);
         }
 
         Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
@@ -342,10 +332,8 @@ class AamarPayController extends Controller
 
         if ($orderId) {
             $order = Order::where('id', $orderId)->first();
-            if ($order) {
-                $order->payment_status = 'cancelled';
-                $order->payment_gateway = 'aamarpay';
-                $order->save();
+            if ($order && (int) Session::get('gateway_order_id') === (int) $order->id) {
+                \App\Helpers\OrderHelper::releaseFailedPayment($order);
             }
         }
 
@@ -389,5 +377,41 @@ class AamarPayController extends Controller
                 );
             }
         }
+    }
+
+    /** Signed link: aamarPay posts back cross-site, so the customer's session cookie may be missing. */
+    private function orderRedirect(Order $order)
+    {
+        if ($order->reseller_profit) {
+            return redirect()->route('reseller.order.success', $order->id);
+        }
+
+        return redirect(\Illuminate\Support\Facades\URL::signedRoute('customer.order_success', ['id' => $order->id]));
+    }
+
+    private function isVerifiedPayment(Order $order, string $merTxnId): bool
+    {
+        $gateway = PaymentGateway::where(['status' => 1, 'type' => 'aamarpay'])->first();
+        if (! $gateway || ! str_starts_with($merTxnId, 'ORD' . $order->id . '_')) {
+            return false;
+        }
+
+        $host = parse_url((string) $gateway->base_url, PHP_URL_HOST) ?: 'secure.aamarpay.com';
+
+        try {
+            $res = \Illuminate\Support\Facades\Http::timeout(15)->get('https://' . $host . '/api/v1/trxcheck/request.php', [
+                'request_id'    => $merTxnId,
+                'store_id'      => $gateway->app_key,
+                'signature_key' => $gateway->app_secret,
+                'type'          => 'json',
+            ])->json();
+        } catch (\Throwable $e) {
+            Log::error('aamarPay verification failed: ' . $e->getMessage());
+            return false;
+        }
+
+        return (string) ($res['status_code'] ?? '') === '2'
+            && strtolower((string) ($res['pay_status'] ?? '')) === 'successful'
+            && (float) ($res['amount'] ?? 0) + 0.01 >= $order->gatewayPayable();
     }
 }

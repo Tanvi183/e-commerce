@@ -52,7 +52,7 @@ php artisan serve
 - [x] Codebase pulled and extracted locally to `C:\Users\Tanvi\Desktop\oversizebazar`.
 - [x] Configure local `.env` database connection (`oversize_ecommerce` on Laragon MySQL).
 - [x] Run `composer install` & `npm install`.
-- [x] Verified and documented Admin credentials (`admin@gmail.com` / `12345678`).
+- [x] Admin credentials verified (never store passwords in this file).
 - [x] Redesigned and modernized Admin Login Portal (`resources/views/backEnd/auth/login.blade.php`).
 - [x] Added customer address field (`আপনার ঠিকানা লিখুন`) to registration form & backend persistence (`register.blade.php` and `CustomerController.php`).
 - [x] Redesigned product card action buttons: Replaced dual "অর্ডার করুন" and cart icon buttons with a unified, full-width "কার্টে যোগ করুন" button across all storefront pages (`index`, `shop`, `category`, `subcategory`, `childcategory`, `brand`, `vendor-shop`, `hotdeals`, `search`, and `details`).
@@ -64,5 +64,4 @@ php artisan serve
   - **Fast Delivery Option (+ ৳ 30):** Checkbox adds 30 TK to total amount when selected, reflects in summary breakdown, and tags `[⚡ ফাস্ট ডেলিভারি: +৳৩০]` in order records.
   - **Simplified Checkout Fields:** Removed redundant division/district/upazila cascaded dropdowns so customers only enter Name, Phone, and Full Address.
   - **Trust Guarantee Points:** Added the 3 exact guarantee/trust bullet points directly under the desktop and mobile "অর্ডার নিশ্চিত করুন" buttons (`checkout.blade.php`, `CustomerController.php`).
-
-
+- [x] QA fixes (Nov 2026): flat delivery fee comes from the first active row of Admin > Shipping Charge; RedX webhook URL needs `?token=<RedX token>`; online-payment failure cancels the order and restocks; wholesale module routes are disabled because its views were never built. Regression suite: `tests/Feature/QaRegressionTest.php` (run against a copy of the database).

@@ -95,7 +95,7 @@ Route::get('admin', function () {
     return redirect()->route('login');
 })->name('admin');
 
-Auth::routes();
+Auth::routes(['register' => false]);
 
 // Admin Forgot Password Routes
 Route::get('admin/forgot-password', [App\Http\Controllers\Admin\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
@@ -117,12 +117,12 @@ Route::get('/cc', function() {
     Artisan::call('config:clear');
     Artisan::call('cache:clear');
     Artisan::call('route:clear');
-    Artisan::call('view:clear');
+        Artisan::call('view:clear');
     return "Cleared!";
-});
+})->middleware(['auth:admin', 'admin']);
 
 
-Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['demo_mode']], function () {
+Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth:admin', 'admin', 'demo_mode']], function () {
     
     // Popup Routes
     Route::get('/popup', [PopupController::class, 'index'])->name('popup.index');
@@ -184,11 +184,7 @@ Route::get('/responsive.css', function () {
         'Cache-Control' => 'public, max-age=3600',
     ]);
 });
-Route::get('/dynamic-theme.css', function () {
-    return response()
-        ->view('frontEnd.assets.theme')
-        ->header('Content-Type', 'text/css');
-});
+
 
 Route::get('/digital-download/{token}', [DigitalDownloadController::class, 'download'])
     ->name('digital.download');
@@ -233,15 +229,6 @@ Route::prefix('vendor')
         Route::get('/refunds/{id}', [\App\Http\Controllers\Vendor\RefundController::class, 'show'])->name('refunds.show');
         
         // Wholesale Products
-        Route::get('/wholesale-products', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'index'])->name('wholesale_products.index');
-        Route::get('/wholesale-products/create', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'create'])->name('wholesale_products.create');
-        Route::post('/wholesale-products', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'store'])->name('wholesale_products.store');
-        Route::get('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'show'])->name('wholesale_products.show');
-        Route::get('/wholesale-products/{id}/edit', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'edit'])->name('wholesale_products.edit');
-        Route::post('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'update'])->name('wholesale_products.update');
-        Route::delete('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'destroy'])->name('wholesale_products.destroy');
-        Route::get('/ajax-wholesale-subcategory', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'getSubcategory'])->name('ajax.wholesale.subcategory');
-        Route::get('/ajax-wholesale-childcategory', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'getChildcategory'])->name('ajax.wholesale.childcategory');
         
         // Verification
         Route::get('/verification', [\App\Http\Controllers\Vendor\VerificationController::class, 'index'])->name('verification.index');
@@ -475,7 +462,6 @@ Route::post('admin/manual-duplicate-order-check', [App\Http\Controllers\Admin\Or
 Route::get('/ajax/delivery/districts/{division}', [DeliveryAjaxController::class, 'districts'])->name('ajax.delivery.districts');
 Route::get('/ajax/delivery/upazilas/{district}', [DeliveryAjaxController::class, 'upazilas'])->name('ajax.delivery.upazilas');
 
-Route::get('/admin/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
 Route::get('/controller', function() {
     Artisan::call('make:controller Admin/TagManagerController');
@@ -498,7 +484,6 @@ Route::group(['namespace'=>'Frontend', 'middleware' => ['ipcheck','check_refer']
     Route::get('subcategory/{subcategory}', [FrontendController::class, 'subcategory'])->name('subcategory');
 
     Route::get('products/{slug}', [FrontendController::class, 'products'])->name('products');
-    Route::get('wholesale-products', [FrontendController::class, 'wholesaleProducts'])->name('wholesale.products');
 
     Route::get('hot-deals', [FrontendController::class, 'hotdeals'])->name('hotdeals');
     Route::get('flash-sales', [FrontendController::class, 'flashsales'])->name('flashsales');
@@ -527,7 +512,6 @@ Route::post('/cart/store', [FrontendController::class, 'cartStore'])->name('cart
 
     Route::get('/add-to-cart/{id}/{qty}', [ShoppingController::class, 'addTocartGet']);
 
-    Route::get('shop/cart', [ShoppingController::class, 'cart_show'])->name('cart.show');
     Route::get('cart/remove', [ShoppingController::class, 'cart_remove'])->name('cart.remove');
     Route::get('cart/count', [ShoppingController::class, 'cart_count'])->name('cart.count');
     Route::get('mobilecart/count', [ShoppingController::class, 'mobilecart_qty'])->name('mobile.cart.count');
@@ -545,7 +529,7 @@ Route::group(['prefix'=>'customer','namespace'=>'Frontend', 'middleware' => ['ip
     
 	
 	Route::get('/login', [CustomerController::class, 'login'])->name('customer.login');
-    Route::post('/signin', [CustomerController::class, 'signin'])->name('customer.signin');
+    Route::post('/signin', [CustomerController::class, 'signin'])->middleware('throttle:10,1')->name('customer.signin');
     Route::get('/register', [CustomerController::class, 'register'])->name('customer.register');
     Route::post('/store', [CustomerController::class, 'store'])->name('customer.store');
     Route::get('/verify', [CustomerController::class, 'verify'])->name('customer.verify');
@@ -605,7 +589,6 @@ Route::post('contact/store',
 Route::post('newsletter/subscribe',
     [\App\Http\Controllers\Frontend\NewsletterController::class, 'store']
 )->name('frontend.newsletter.subscribe');
-    Route::get('bkash/checkout-url/pay',[BkashController::class,'pay'])->name('url-pay');
 Route::any('bkash/checkout-url/create',[BkashController::class,'create'])->name('url-create');
 Route::get('bkash/checkout-url/callback',[BkashController::class,'callback'])->name('url-callback');
     Route::get('/payment-success', [ShurjopayControllers::class, 'payment_success'])->name('payment_success');
@@ -670,8 +653,6 @@ Route::post('purchase-item/{id}/return', [PurchaseController::class, 'returnItem
 Route::get('purchases/{id}/invoice', [PurchaseController::class, 'invoice'])->name('purchases.invoice');
 Route::get('purchases/export', [PurchaseController::class, 'export'])->name('purchases.export');
 // ✅ Purchases AJAX Pagination
-Route::get('purchases/ajax', [PurchaseController::class, 'ajaxIndex'])
-    ->name('purchases.ajax');
 
 
 // ==== REPORT ROUTES ==== //
@@ -779,7 +760,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // permissions
     Route::get('permissions/manage', [PermissionController::class,'index'])->name('permissions.index');
-    Route::get('permissions/{id}/show', [PermissionController::class,'show'])->name('permissions.show');
     Route::get('permissions/create', [PermissionController::class,'create'])->name('permissions.create');
     Route::post('permissions/save', [PermissionController::class,'store'])->name('permissions.store');
     Route::get('permissions/{id}/edit', [PermissionController::class,'edit'])->name('permissions.edit');
@@ -788,7 +768,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // categories
     Route::get('categories/manage', [CategoryController::class,'index'])->name('categories.index');
-    Route::get('categories/{id}/show', [CategoryController::class,'show'])->name('categories.show');
     Route::get('categories/create', [CategoryController::class,'create'])->name('categories.create');
     Route::post('categories/save', [CategoryController::class,'store'])->name('categories.store');
     Route::get('categories/{id}/edit', [CategoryController::class,'edit'])->name('categories.edit');
@@ -799,7 +778,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // Subcategories
     Route::get('subcategories/manage', [SubcategoryController::class,'index'])->name('subcategories.index');
-    Route::get('subcategories/{id}/show', [SubcategoryController::class,'show'])->name('subcategories.show');
     Route::get('subcategories/create', [SubcategoryController::class,'create'])->name('subcategories.create');
     Route::post('subcategories/save', [SubcategoryController::class,'store'])->name('subcategories.store');
     Route::get('subcategories/{id}/edit', [SubcategoryController::class,'edit'])->name('subcategories.edit');
@@ -810,7 +788,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // Childcategories
     Route::get('childcategories/manage', [ChildcategoryController::class,'index'])->name('childcategories.index');
-    Route::get('childcategories/{id}/show', [ChildcategoryController::class,'show'])->name('childcategories.show');
     Route::get('childcategories/create', [ChildcategoryController::class,'create'])->name('childcategories.create');
     Route::post('childcategories/save', [ChildcategoryController::class,'store'])->name('childcategories.store');
     Route::get('childcategories/{id}/edit', [ChildcategoryController::class,'edit'])->name('childcategories.edit');
@@ -853,7 +830,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // attribute
     Route::get('orderstatus/manage', [OrderStatusController::class,'index'])->name('orderstatus.index');
-    Route::get('orderstatus/{id}/show', [OrderStatusController::class,'show'])->name('orderstatus.show');
     Route::get('orderstatus/create', [OrderStatusController::class,'create'])->name('orderstatus.create');
     Route::post('orderstatus/save', [OrderStatusController::class,'store'])->name('orderstatus.store');
     Route::get('orderstatus/{id}/edit', [OrderStatusController::class,'edit'])->name('orderstatus.edit');
@@ -864,7 +840,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     
     // pixels
     Route::get('pixels/manage', [PixelsController::class,'index'])->name('pixels.index');
-    Route::get('pixels/{id}/show', [PixelsController::class,'show'])->name('pixels.show');
     Route::get('pixels/create', [PixelsController::class,'create'])->name('pixels.create');
     Route::post('pixels/save', [PixelsController::class,'store'])->name('pixels.store');
     Route::get('pixels/{id}/edit', [PixelsController::class,'edit'])->name('pixels.edit');
@@ -910,7 +885,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     
      // tag manager
     Route::get('tag-manager/manage', [TagManagerController::class,'index'])->name('tagmanagers.index');
-    Route::get('tag-manager/{id}/show', [TagManagerController::class,'show'])->name('tagmanagers.show');
     Route::get('tag-manager/create', [TagManagerController::class,'create'])->name('tagmanagers.create');
     Route::post('tag-manager/save', [TagManagerController::class,'store'])->name('tagmanagers.store');
     Route::get('tag-manager/{id}/edit', [TagManagerController::class,'edit'])->name('tagmanagers.edit');
@@ -921,7 +895,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     
     // attribute
     Route::get('brands/manage', [BrandController::class,'index'])->name('brands.index');
-    Route::get('brands/{id}/show', [BrandController::class,'show'])->name('brands.show');
     Route::get('brands/create', [BrandController::class,'create'])->name('brands.create');
     Route::post('brands/save', [BrandController::class,'store'])->name('brands.store');
     Route::get('brands/{id}/edit', [BrandController::class,'edit'])->name('brands.edit');
@@ -932,7 +905,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
      // color
     Route::get('color/manage', [ColorController::class,'index'])->name('colors.index');
-    Route::get('color/{id}/show', [ColorController::class,'show'])->name('colors.show');
     Route::get('color/create', [ColorController::class,'create'])->name('colors.create');
     Route::post('color/save', [ColorController::class,'store'])->name('colors.store');
     Route::get('color/{id}/edit', [ColorController::class,'edit'])->name('colors.edit');
@@ -944,7 +916,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     
     // size
     Route::get('size/manage', [SizeController::class,'index'])->name('sizes.index');
-    Route::get('size/{id}/show', [SizeController::class,'show'])->name('sizes.show');
     Route::get('size/create', [SizeController::class,'create'])->name('sizes.create');
     Route::post('size/save', [SizeController::class,'store'])->name('sizes.store');
     Route::get('size/{id}/edit', [SizeController::class,'edit'])->name('sizes.edit');
@@ -965,17 +936,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::get('inhouse-products/{id}/show', [App\Http\Controllers\Admin\InhouseProductController::class,'show'])->name('inhouse.products.show');
     
     // Wholesale Products
-    Route::get('wholesale-products', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'index'])->name('admin.wholesale_products.index');
-    Route::get('wholesale-products/create', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'create'])->name('admin.wholesale_products.create');
-    Route::post('wholesale-products', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'store'])->name('admin.wholesale_products.store');
-    Route::get('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'show'])->name('admin.wholesale_products.show');
-    Route::get('wholesale-products/{id}/edit', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'edit'])->name('admin.wholesale_products.edit');
-    Route::post('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'update'])->name('admin.wholesale_products.update');
-    Route::delete('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'destroy'])->name('admin.wholesale_products.destroy');
-    Route::post('wholesale-products/{id}/approve', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'approve'])->name('admin.wholesale_products.approve');
-    Route::post('wholesale-products/{id}/reject', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'reject'])->name('admin.wholesale_products.reject');
-    Route::get('ajax-wholesale-subcategory', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'getSubcategory'])->name('admin.ajax.wholesale.subcategory');
-    Route::get('ajax-wholesale-childcategory', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'getChildcategory'])->name('admin.ajax.wholesale.childcategory');
     Route::post('products/save', [ProductController::class,'store'])->name('products.store');
     Route::post('products/generate-ai-description', [ProductController::class, 'generateAIDescription'])->name('products.generate_ai_description');
     Route::get('products/{id}/edit', [ProductController::class,'edit'])->name('products.edit');
@@ -984,12 +944,8 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('products/active', [ProductController::class,'active'])->name('products.active');
     Route::post('products/destroy', [ProductController::class,'destroy'])->name('products.destroy');
     Route::get('products/image/destroy', [ProductController::class,'imgdestroy'])->name('products.image.destroy');
-    Route::get('products/price/destroy', [ProductController::class,'pricedestroy'])->name('products.price.destroy');
     Route::post('products/update-deals', [ProductController::class,'update_deals'])->name('products.update_deals');
-    Route::get('products/update-feature', [ProductController::class,'update_feature'])->name('products.update_feature');
     Route::post('products/update-status', [ProductController::class,'update_status'])->name('products.update_status');
-    Route::get('products/price-edit', [ProductController::class,'price_edit'])->name('products.price_edit');
-    Route::post('products/price-update', [ProductController::class,'price_update'])->name('products.price_update');
     
     // Product Approval Routes
     Route::get('products/pending', [ProductController::class,'pending'])->name('products.pending');
@@ -998,7 +954,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     
     // campaign
     Route::get('campaign/manage', [CampaignController::class,'index'])->name('campaign.index');
-    Route::get('campaign/{id}/show', [CampaignController::class,'show'])->name('campaign.show');
     Route::get('campaign/create', [CampaignController::class,'create'])->name('campaign.create');
     Route::post('campaign/save', [CampaignController::class,'store'])->name('campaign.store');
     Route::get('campaign/{id}/edit', [CampaignController::class,'edit'])->name('campaign.edit');
@@ -1007,7 +962,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('campaign/active', [CampaignController::class,'active'])->name('campaign.active');
     Route::post('campaign/destroy', [CampaignController::class,'destroy'])->name('campaign.destroy');
     Route::get('campaign/image/destroy', [CampaignController::class,'imgdestroy'])->name('campaign.image.destroy');
-    Route::post('campaign/builder/upload-image', [CampaignController::class,'uploadBuilderImage'])->name('campaign.builder.upload');
 
     // Error Log (Laravel log viewer)
     Route::get('error-log', [ErrorLogController::class,'index'])->name('error-log.index');
@@ -1016,7 +970,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
     // settings route 
     Route::get('settings/manage', [GeneralSettingController::class,'index'])->name('settings.index');
-    Route::get('settings/create', [GeneralSettingController::class,'create'])->name('settings.create');
     Route::post('settings/save', [GeneralSettingController::class,'store'])->name('settings.store');
     Route::get('settings/{id}/edit', [GeneralSettingController::class,'edit'])->name('settings.edit');
     Route::post('settings/update', [GeneralSettingController::class,'update'])->name('settings.update');
@@ -1036,9 +989,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 
      // contact route 
     Route::get('contact/manage', [ContactController::class,'index'])->name('contact.index');
-    Route::get('contact/create', [ContactController::class,'create'])->name('contact.create');
 
-    Route::get('contact/{id}/edit', [ContactController::class,'edit'])->name('contact.edit');
     Route::post('contact/update', [ContactController::class,'update'])->name('contact.update');
     Route::post('contact/inactive', [ContactController::class,'inactive'])->name('contact.inactive');
     Route::post('contact/active', [ContactController::class,'active'])->name('contact.active');
@@ -1103,7 +1054,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::get('order/pos/remove-coupon', [OrderController::class, 'posRemoveCoupon'])->name('admin.order.pos.remove_coupon');
 
     // Order route 
-	Route::get('order/{slug}/ajax', [OrderController::class, 'ajaxIndex'])->name('admin.orders.ajax');
 
     Route::get('order/{slug}', [OrderController::class,'index'])->name('admin.orders');
     Route::get('order/edit/{invoice_id}', [OrderController::class,'order_edit'])->name('admin.order.edit');
@@ -1115,7 +1065,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('order/destroy', [OrderController::class,'destroy'])->name('admin.order.destroy');
     Route::get('order-assign', [OrderController::class,'order_assign'])->name('admin.order.assign');
     Route::get('order-status', [OrderController::class,'order_status'])->name('admin.order.status');
-    Route::get('order-bulk-destroy', [OrderController::class,'bulk_destroy'])->name('admin.order.bulk_destroy');
+    Route::post('order-bulk-destroy', [OrderController::class,'bulk_destroy'])->name('admin.order.bulk_destroy');
     Route::get('order-print', [OrderController::class,'order_print'])->name('admin.order.order_print');
     Route::get('bulk-courier/{slug}', [OrderController::class,'bulk_courier'])->name('admin.bulk_courier');
     Route::get('stock-report', [OrderController::class,'stock_report'])->name('admin.stock_report');

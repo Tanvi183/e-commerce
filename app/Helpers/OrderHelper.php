@@ -7,6 +7,29 @@ use Cart;
 
 class OrderHelper
 {
+    /** Put an order's items back in stock (used when an unshipped order is removed or its payment fails). */
+    public static function restock($orderId): void
+    {
+        foreach (OrderDetails::where('order_id', $orderId)->with('product:id,stock')->get() as $row) {
+            if ($row->product) {
+                $row->product->increment('stock', $row->qty);
+            }
+        }
+    }
+
+    /** Cancel an unpaid gateway order once and release its stock. Paid orders are left alone. */
+    public static function releaseFailedPayment($order): void
+    {
+        if (! $order || $order->payment_status === 'paid' || (int) $order->order_status === 11) {
+            return;
+        }
+        self::restock($order->id);
+        $order->order_status = 11;
+        $order->payment_status = 'failed';
+        $order->save();
+        optional($order->payment)->update(['payment_status' => 'failed']);
+    }
+
     public static function saveOrderDetails($order)
     {
         foreach (Cart::instance('shopping')->content() as $cart) {

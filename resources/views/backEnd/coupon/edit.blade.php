@@ -105,6 +105,10 @@
                                     <input type="number" step="0.01" name="min_purchase" class="form-control form-control-custom border-start-0" 
                                            value="{{ old('min_purchase', $coupon->min_purchase) }}" style="border-radius: 0 10px 10px 0;">
                                 </div>
+<div class="mt-3">
+    <label class="form-label">Usage Limit (blank = unlimited)</label>
+    <input type="number" min="1" name="usage_limit" class="form-control form-control-custom" value="{{ old('usage_limit', $coupon->usage_limit) }}">
+</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-custom">Status</label>

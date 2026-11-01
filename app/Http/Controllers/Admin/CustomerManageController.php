@@ -28,7 +28,7 @@ class CustomerManageController extends Controller
     }
 
     public function edit($id){
-        $edit_data = Customer::find($id);
+        $edit_data = Customer::findOrFail($id);
         return view('backEnd.customer.edit',compact('edit_data'));
     }
     
@@ -95,7 +95,7 @@ class CustomerManageController extends Controller
         return redirect()->back();
     }
     public function profile(Request $request){
-        $profile = Customer::with('orders')->find($request->id);
+        $profile = Customer::with('orders')->findOrFail($request->id);
         return view('backEnd.customer.profile',compact('profile'));
     }
     public function adminlog(Request $request){

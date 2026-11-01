@@ -87,7 +87,7 @@ class OrderController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
+            'phone' => ['required', 'string', 'regex:/^(?:\+?88)?01[3-9][0-9]{8}$/'],
             'address' => 'required|string|max:500',
             'payment_method' => 'required|in:cod,bkash,shurjopay,uddoktapay,aamarpay',
             'note' => 'nullable|string|max:500',
@@ -122,6 +122,18 @@ class OrderController extends Controller
             return $item->price * $item->quantity;
         });
 
+        if ($subtotal < 500) {
+            return response()->json(['status' => 'error', 'message' => 'Minimum order amount is 500 TK.'], 422);
+        }
+
+        foreach ($cartItems as $item) {
+            $p = $item->product;
+            if (! $p || (int) $p->status !== 1 || $p->approval_status !== 'approved'
+                || (! $p->is_digital && (int) $p->stock < $item->quantity)) {
+                return response()->json(['status' => 'error', 'message' => 'A product in your cart is unavailable in that quantity.'], 422);
+            }
+        }
+
         // Check for digital products
         $hasDigital = false;
         foreach ($cartItems as $item) {
@@ -139,7 +151,7 @@ class OrderController extends Controller
         }
 
         // Check for free delivery products
-        $hasAllFreeDelivery = $cartItems->every(function ($item) {
+        $hasAllFreeDelivery = $subtotal >= 1000 || $cartItems->every(function ($item) {
             return $item->product && ($item->product->free_delivery ?? false);
         });
 
@@ -157,32 +169,20 @@ class OrderController extends Controller
         $shippingfee = 0;
 
         if ($requiresPhysical && ! $hasAllFreeDelivery) {
-            $locVal = Validator::make($request->all(), [
-                'division_id' => 'required|integer|exists:divisions,id',
-                'district_id' => 'required|integer|exists:districts,id',
-                'upazila_id'  => 'required|integer|exists:upazilas,id',
-            ]);
+            $shippingfee = DeliveryLocation::flatCharge();
 
-            if ($locVal->fails()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Validation failed',
-                    'errors' => $locVal->errors(),
-                ], 422);
+            // Location is optional, matching the website's address-only checkout.
+            if ($request->filled(['division_id', 'district_id', 'upazila_id'])) {
+                $divisionId = (int) $request->division_id;
+                $districtId = (int) $request->district_id;
+                $upazilaId = (int) $request->upazila_id;
+
+                if (! DeliveryLocation::validateChain($divisionId, $districtId, $upazilaId)) {
+                    return response()->json(['status' => 'error', 'message' => 'Invalid delivery location.'], 400);
+                }
+
+                $shippingfee = DeliveryLocation::chargeForDistrictId($districtId);
             }
-
-            $divisionId = (int) $request->division_id;
-            $districtId = (int) $request->district_id;
-            $upazilaId = (int) $request->upazila_id;
-
-            if (! DeliveryLocation::validateChain($divisionId, $districtId, $upazilaId)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Invalid delivery location.',
-                ], 400);
-            }
-
-            $shippingfee = DeliveryLocation::chargeForDistrictId($districtId);
         }
 
         // Discount (if coupon applied - can be added later)
@@ -195,7 +195,7 @@ class OrderController extends Controller
         try {
             // Create order
             $order = Order::create([
-                'invoice_id' => rand(11111, 99999),
+                'invoice_id' => \App\Models\Order::newInvoiceId(),
                 'amount' => $grandTotal,
                 'shipping_charge' => $shippingfee,
                 'customer_id' => $customer->id,
@@ -295,6 +295,20 @@ class OrderController extends Controller
                 'status' => 'error',
                 'message' => 'Order not found'
             ], 404);
+        }
+
+        // Public endpoint: personal details need the phone number on the order as well.
+        $phone = (string) $request->query('phone', '');
+        if ($phone === '' || $phone !== (string) optional($order->shipping)->phone) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Order retrieved successfully',
+                'data' => [
+                    'invoice_id' => $order->invoice_id,
+                    'order_status' => optional($order->status)->name,
+                    'created_at' => $order->created_at,
+                ],
+            ], 200);
         }
 
         return response()->json([

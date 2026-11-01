@@ -10,7 +10,7 @@ class Coupon extends Model
     use HasFactory;
 
     protected $fillable = [
-        'code', 'type', 'value', 'min_purchase',
+        'code', 'type', 'value', 'min_purchase', 'usage_limit',
         'valid_from', 'valid_to', 'status'
     ];
 }

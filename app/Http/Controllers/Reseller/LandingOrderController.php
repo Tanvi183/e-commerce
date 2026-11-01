@@ -233,7 +233,7 @@ class LandingOrderController extends Controller
         $rawReferrer = $request->input('traffic_referrer', session('order_traffic_referrer', ''));
 
         $order = Order::create([
-            'invoice_id' => rand(11111, 99999),
+            'invoice_id' => \App\Models\Order::newInvoiceId(),
             'amount' => $grandTotal,
             'shipping_charge' => $shippingfee,
             'customer_id' => $customer->id,
@@ -328,7 +328,7 @@ class LandingOrderController extends Controller
         $phone = $request->phone;
         $invoice_id = $request->invoice_id;
 
-        if (!$phone && !$invoice_id) {
+        if (!$phone || !$invoice_id) {
             Toastr::error('অনুগ্রহ করে মোবাইল নাম্বার অথবা ইনভয়েস আইডি দিন', 'Error');
             return redirect()->route('reseller.landing.order-track', $slug);
         }

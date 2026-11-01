@@ -46,12 +46,13 @@ class AdminMiddleware
         $roleColumn = isset($user->role) ? strtolower($user->role) : null;
         $blockedRoleColumns = ['vendor', 'reseller'];
 
-        if ($roleColumn && in_array($roleColumn, $blockedRoleColumns)) {
-            Auth::guard('admin')->logout();
-
-            return redirect()->route('login')->with('error', 'You do not have permission to access admin panel.');
+        if ($roleColumn === 'admin') {
+            return $next($request);
         }
 
-        return $next($request);
+        // Deny by default: a user with no role must never reach the admin panel.
+        Auth::guard('admin')->logout();
+
+        return redirect()->route('login')->with('error', 'You do not have permission to access admin panel.');
     }
 }

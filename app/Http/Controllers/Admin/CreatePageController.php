@@ -44,7 +44,7 @@ class CreatePageController extends Controller
     
     public function edit($id)
     {
-        $edit_data = CreatePage::find($id);
+        $edit_data = CreatePage::findOrFail($id);
         return view('backEnd.createpage.edit',compact('edit_data'));
     }
     

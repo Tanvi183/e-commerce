@@ -1433,6 +1433,7 @@ PROMPT;
 
     public function destroy(Request $request)
     {
+        $this->restockDeleted($request->id);
         Order::where('id', $request->id)->delete();
         OrderDetails::where('order_id', $request->id)->delete();
         Shipping::where('order_id', $request->id)->delete();
@@ -1442,10 +1443,20 @@ PROMPT;
         return redirect()->back();
     }
 
+        private function restockDeleted($orderId): void
+    {
+        $status = (int) Order::where('id', $orderId)->value('order_status');
+        // Completed goods have left the warehouse; cancelled ones were already returned to stock.
+        if ($status && ! in_array($status, [6, 11], true)) {
+            \App\Helpers\OrderHelper::restock($orderId);
+        }
+    }
+
     public function bulk_destroy(Request $request)
     {
         $orders_id = isset($request->order_ids) ? $request->order_ids : [];
         foreach ($orders_id as $order_id) {
+            $this->restockDeleted($order_id);
             Order::where('id', $order_id)->delete();
             OrderDetails::where('order_id', $order_id)->delete();
             Shipping::where('order_id', $order_id)->delete();
@@ -2062,11 +2073,13 @@ PROMPT;
             'total_purchase',
             'total_stock',
             'total_price'
-        ));
+        ) + ['totalStockQty' => $total_stock, 'totalStockValue' => $total_price]);
     }
 
     public function order_report(Request $request)
     {
+        return redirect()->route('admin.reports.orders', $request->query());
+
         $users = User::where('status', 1)->get();
 
         $orders = OrderDetails::with('shipping', 'order')
@@ -2174,7 +2187,7 @@ PROMPT;
         }
 
         $order                  = new Order();
-        $order->invoice_id      = rand(11111, 99999);
+        $order->invoice_id      = \App\Models\Order::newInvoiceId();
         $order->amount          = ($subtotal + $shippingfee) - $discount;
         $order->discount        = $discount ? $discount : 0;
         $order->shipping_charge = $shippingfee;
@@ -2262,7 +2275,7 @@ PROMPT;
     public function cart_add(Request $request)
     {
         $product = Product::select('id', 'name', 'stock', 'new_price', 'old_price', 'purchase_price', 'slug')
-            ->where(['id' => $request->id])->first();
+            ->where(['id' => $request->id])->firstOrFail();
 
         $qty      = 1;
         $cartinfo = Cart::instance('pos_shopping')->add([

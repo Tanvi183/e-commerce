@@ -808,9 +808,9 @@ public function order_save(Request $request)
         }
 
         $this->validate($request,[
-            'name'=>'required',
-            'phone'=>'required',
-            'address'=>'required',
+            'name'=>'required|string|max:150',
+            'phone'=>['required', 'string', 'regex:/^(?:\+?88)?01[3-9][0-9]{8}$/'],
+            'address'=>'required|string|max:1000',
         ]);
 
         if(Cart::instance('shopping')->count() <= 0) {
@@ -818,14 +818,35 @@ public function order_save(Request $request)
             return redirect()->back();
         }
 
+        \App\Http\Controllers\Frontend\ShoppingController::refreshCartWholesalePrices();
+
         // ⭐ ন্যূনতম ৫০০ টাকার অর্ডার শর্ত
-        $subtotal = (float) str_replace([',','.00',' '],'',Cart::instance('shopping')->subtotal());
+        $subtotal = (float) str_replace([',',' '],'',Cart::instance('shopping')->subtotal());
         if ($subtotal < 500) {
             Toastr::error('দুঃখিত! ৫০০ টাকার কমে অর্ডার প্লেস করা যাবে না। আপনার কার্ট মূল্য কমপক্ষে ৫০০ টাকা হতে হবে।', 'ন্যূনতম অর্ডার ৫০০ টাকা');
             return redirect()->back()->withInput();
         }
 
-        \App\Http\Controllers\Frontend\ShoppingController::refreshCartWholesalePrices();
+                // ⭐ পেমেন্ট মেথড যাচাই — অর্ডার সেভের আগেই
+        $paymentMethod = (string) $request->payment_method;
+        $hostedMethods = ['bkash', 'shurjopay', 'uddoktapay', 'aamarpay'];
+        $methodOk = $paymentMethod === 'cod'
+            || ManualPaymentGateway::manualIdFromPaymentMethod($paymentMethod) !== null
+            || (in_array($paymentMethod, $hostedMethods, true) && PaymentGateway::where(['type' => $paymentMethod, 'status' => 1])->exists());
+        if (! $methodOk) {
+            Toastr::error('পেমেন্ট মেথড সঠিক নয়।', 'Failed!');
+            return redirect()->back()->withInput();
+        }
+
+        // ⭐ স্টক ও প্রোডাক্ট স্ট্যাটাস যাচাই
+        foreach (Cart::instance('shopping')->content() as $item) {
+            $product = Product::find($item->id);
+            if (! $product || (int) $product->status !== 1 || $product->approval_status !== 'approved'
+                || ((int) $product->is_digital !== 1 && (int) $product->stock < $item->qty)) {
+                Toastr::error($item->name . ' এখন এই পরিমাণে পাওয়া যাচ্ছে না। কার্ট আপডেট করুন।', 'Failed!');
+                return redirect()->back()->withInput();
+            }
+        }
 
         // ⭐ কার্টে ডিজিটাল প্রোডাক্ট আছে কি না চেক
         $hasDigital = \App\Http\Controllers\Frontend\ShoppingController::hasDigitalProductInCart();
@@ -894,7 +915,7 @@ public function order_save(Request $request)
         }
 
         // Amount ক্যালকুলেশন
-        $discount = Session::get('discount', 0);
+        $discount = \App\Http\Controllers\Frontend\ShoppingController::currentDiscount($subtotal);
 
         // ⭐ ফাস্ট ডেলিভারি (+ ৩০ টাকা)
         $isFastDelivery = $request->boolean('fast_delivery') || ($request->input('fast_delivery') == '1');
@@ -902,13 +923,13 @@ public function order_save(Request $request)
 
         // ডেলিভারি চার্জ হিসাব: ১০০০ টাকার বেশি হলে ফ্রি ডেলিভারি, অথবা অপশনাল / ফাস্ট ডেলিভারির জন্য ৩০ টাকা
         if ($requiresPhysicalShipping && ! $hasAllFreeDelivery && $subtotal < 1000) {
-            $shippingfee = $districtId ? DeliveryLocation::chargeForDistrictId($districtId) : (Session::get('shipping') ?: 0);
-            $shippingfee += $fastDeliveryFee;
-            Session::put('shipping', $shippingfee);
+            $baseShipping = $districtId ? DeliveryLocation::chargeForDistrictId($districtId) : DeliveryLocation::flatCharge();
+            $shippingfee = $baseShipping + $fastDeliveryFee;
+            Session::put('shipping', $baseShipping);
             Session::put('shipping_district_id', $districtId);
         } else {
             $shippingfee = $fastDeliveryFee;
-            Session::put('shipping', $shippingfee);
+            Session::put('shipping', 0);
             Session::put('shipping_district_id', null);
         }
 
@@ -920,7 +941,7 @@ public function order_save(Request $request)
         $advanceTotal = \App\Http\Controllers\Frontend\ShoppingController::getCartAdvanceAmount();
 
         // ইনভয়েসে দেখানোর মোট (Grand Total)
-        $grandTotal = ($subtotal + $shippingfee) - $discount;
+        $grandTotal = max(0, ($subtotal + $shippingfee) - $discount);
 
         // =========================================================
         // ⭐ ফিক্সড লজিক: গেটওয়েতে কত টাকা পাঠাবো?
@@ -928,6 +949,12 @@ public function order_save(Request $request)
         // যদি এডভান্স থাকে, তাহলে শুধু এডভান্স এমাউন্ট পে করতে হবে।
         // যদি না থাকে, তাহলে পুরো গ্র্যান্ড টোটাল পে করতে হবে।
         $payable_amount = ($advanceTotal > 0) ? $advanceTotal : $grandTotal;
+
+        if ($payable_amount <= 0 && in_array($paymentMethod, $hostedMethods, true)) {
+            Toastr::error('এই অর্ডারে অনলাইন পেমেন্টের প্রয়োজন নেই, Cash On Delivery সিলেক্ট করুন।', 'Failed!');
+            return redirect()->back()->withInput();
+        }
+
 
         // Customer ঠিক করা
         if(Auth::guard('customer')->user()){
@@ -950,9 +977,12 @@ public function order_save(Request $request)
             }
         }
 
+        DB::beginTransaction();
+        try {
+
         // Main Order save
         $order = new Order();
-        $order->invoice_id      = rand(11111,99999);
+        $order->invoice_id      = \App\Models\Order::newInvoiceId();
         $order->amount          = $grandTotal; // অর্ডারে সবসময় টোটাল এমাউন্ট থাকবে
         $order->shipping_charge = $shippingfee;
         $order->customer_id     = $customer_id;
@@ -1010,6 +1040,7 @@ public function order_save(Request $request)
         if (ManualPaymentGateway::usesHostedRedirect($request->payment_method)) {
             // অনলাইন পেমেন্ট: শুরুতে ০ — কলব্যাকে আপডেট হবে
             $payment->amount = 0;
+            $payment->manual_payable_snapshot = max(0, (int) ceil($payable_amount));
         } elseif ($manualPayId !== null) {
             $payment->amount                    = 0;
             $payment->manual_payable_snapshot   = max(0, (int) round($payable_amount));
@@ -1023,20 +1054,33 @@ public function order_save(Request $request)
         $payment->payment_status = 'pending';
         $payment->save();
 
+        // Stock reduce — row lock keeps two simultaneous checkouts from overselling
+        foreach (Cart::instance('shopping')->content() as $item) {
+            $locked = Product::whereKey($item->id)->lockForUpdate()->first();
+            if ((int) $locked->is_digital !== 1 && (int) $locked->stock < $item->qty) {
+                throw new \RuntimeException('out_of_stock:' . $item->name);
+            }
+            $locked->stock = max(0, $locked->stock - $item->qty);
+            $locked->save();
+        }
+
         // Order details save
         OrderHelper::saveOrderDetails($order);
 
-        // Stock reduce
-        $details = OrderDetails::where('order_id', $order->id)
-            ->with('product:id,stock')
-            ->get();
+        DB::commit();
 
-        foreach ($details as $row) {
-            if ($row->product) {
-                $row->product->stock = max(0, $row->product->stock - $row->qty);
-                $row->product->save();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            if (str_starts_with($e->getMessage(), 'out_of_stock:')) {
+                Toastr::error(substr($e->getMessage(), 13) . ' স্টকে নেই।', 'Failed!');
+                return redirect()->back()->withInput();
             }
+            throw $e;
         }
+
+        // এই সেশনের অর্ডার — সাকসেস পেজ দেখার অনুমতি ও গেটওয়ে কলব্যাক যাচাইয়ের জন্য
+        Session::push('recent_order_ids', $order->id);
+        Session::put('gateway_order_id', $order->id);
 
         // === Customer SMS ===
         try {
@@ -1227,11 +1271,16 @@ public function order_save(Request $request)
         return view('frontEnd.layouts.customer.orders',compact('orders'));
     }
 
-    public function order_success($id)
+    public function order_success(Request $request, $id)
     {
         $order = Order::with(['orderdetails.size', 'orderdetails.color', 'shipping'])
             ->where('id', $id)
             ->firstOrFail();
+
+        $isOwner = Auth::guard('customer')->check() && (int) $order->customer_id === (int) Auth::guard('customer')->id();
+        if (! $isOwner && ! in_array((int) $id, array_map('intval', Session::get('recent_order_ids', [])), true) && ! $request->hasValidSignature()) {
+            abort(404);
+        }
         return view('frontEnd.layouts.customer.order_success', compact('order'));
     }
 
@@ -1357,8 +1406,8 @@ public function order_save(Request $request)
         $invoice_id = $request->invoice_id;
 
         // ১. ভ্যালিডেশন: অন্তত একটি ইনপুট থাকতে হবে
-        if (!$phone && !$invoice_id) {
-            Toastr::error('অনুগ্রহ করে মোবাইল নাম্বার অথবা ইনভয়েস আইডি দিন', 'Error');
+        if (!$phone || !$invoice_id) {
+            Toastr::error('অনুগ্রহ করে মোবাইল নাম্বার এবং ইনভয়েস আইডি দুটোই দিন', 'Error');
             return redirect()->back();
         }
 

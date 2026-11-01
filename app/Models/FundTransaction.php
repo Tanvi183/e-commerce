@@ -11,6 +11,24 @@ class FundTransaction extends Model
         'direction', 'source', 'source_id', 'amount', 'note', 'created_by', 'updated_by',
     ];
 
+        public static function saleNet($orderId): float
+    {
+        $rows = self::where('source', 'sale')->where('source_id', $orderId);
+
+        return (float) (clone $rows)->where('direction', 'in')->sum('amount')
+            - (float) (clone $rows)->where('direction', 'out')->sum('amount');
+    }
+
+    protected static function booted(): void
+    {
+        // An order's revenue is recorded once, whichever screen or webhook completes it.
+        static::creating(function (FundTransaction $t) {
+            if ($t->source === 'sale' && $t->direction === 'in' && $t->source_id && self::saleNet($t->source_id) > 0) {
+                return false;
+            }
+        });
+    }
+
     /**
      * Get all logs for this transaction
      */

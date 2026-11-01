@@ -67,7 +67,7 @@ class ColorController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Color::find($id);
+        $edit_data = Color::findOrFail($id);
         return view('backEnd.color.edit',compact('edit_data'));
     }
     

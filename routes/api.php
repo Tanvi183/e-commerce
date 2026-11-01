@@ -37,8 +37,8 @@ Route::prefix('v1/mobile')->group(function () {
     
     // Authentication (Public)
     Route::prefix('auth')->group(function () {
-        Route::post('register', [AuthController::class, 'register']);
-        Route::post('login', [AuthController::class, 'login']);
+        Route::post('register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+        Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     });
 
     // Products (Public)
@@ -71,9 +71,9 @@ Route::prefix('v1/mobile')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [CartController::class, 'index']);
         Route::get('count', [CartController::class, 'count']);
         Route::post('add', [CartController::class, 'add']);
+        Route::delete('clear', [CartController::class, 'clear']);
         Route::put('{id}', [CartController::class, 'update']);
         Route::delete('{id}', [CartController::class, 'remove']);
-        Route::delete('clear', [CartController::class, 'clear']);
     });
 
     // Orders (Protected)

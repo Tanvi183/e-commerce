@@ -73,7 +73,7 @@ class UserController extends Controller
     
     public function edit($id)
     {
-        $edit_data = User::find($id);
+        $edit_data = User::findOrFail($id);
         $roles = Role::get();
         return view('backEnd.users.edit',compact('edit_data','roles'));
     }

@@ -110,6 +110,10 @@
                                 <input type="number" step="0.01" name="min_purchase" class="form-control form-control-custom border-start-0" 
                                        placeholder="Enter amount" style="border-radius: 0 10px 10px 0;">
                             </div>
+<div class="mt-3">
+    <label class="form-label">Usage Limit (blank = unlimited)</label>
+    <input type="number" min="1" name="usage_limit" class="form-control form-control-custom" value="">
+</div>
                             <small class="text-muted ms-1">Minimum cart value required to apply this coupon.</small>
                         </div>
 

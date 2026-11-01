@@ -76,7 +76,7 @@ class CategoryController extends Controller
 
     public function edit($id)
     {
-        $edit_data  = Category::find($id);
+        $edit_data  = Category::findOrFail($id);
         $categories = Category::select('id','name')->get();
         return view('backEnd.category.edit',compact('edit_data','categories'));
     }

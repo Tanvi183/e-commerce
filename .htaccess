@@ -1,3 +1,15 @@
+# Real files outside public/ are never served directly; app routes such as /vendor/dashboard are unaffected.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.well-known/ - [L]
+    RewriteCond %{REQUEST_FILENAME} -f
+        RewriteRule ^(\.|app/|bootstrap/|config/|database/|docker/|lang/|packages/|project/|resources/|routes/|sail/|storage/(?!app/public/)|tests/|vendor/|node_modules/) - [F,L]
+    RewriteCond %{REQUEST_FILENAME} -f
+        RewriteRule (^|/)(error_log|artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|php\.ini|AGENTS\.md)$ - [F,L]
+    RewriteCond %{REQUEST_FILENAME} -f
+        RewriteRule \.(sql|log|env|bak|zip|md|lock|ini)$ - [F,L]
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
@@ -18,18 +30,6 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
-    
-  RewriteCond %{HTTP_HOST} ^www.gomobd.com [NC]
-  RewriteRule ^(.*)$ https://gomobd.com/$1 [L,R=301]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteRule ^([^\.]+)$ $1.php [NC,L]
-  
-  RewriteCond %{HTTP_HOST} ^gomobd.com [NC]
-  RewriteRule ^(.*)$ https://gomobd.com/$1 [L,R=301]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteRule ^([^\.]+)$ $1.php [NC,L]
-  
-  
 </IfModule>
 
 # BEGIN cPanel-generated php ini directives, do not edit
@@ -67,7 +67,7 @@
 # To make changes to this file, use the cPanel MultiPHP INI Editor (Home >> Software >> MultiPHP INI Editor)
 # For more information, read our documentation (https://go.cpanel.net/EA4ModifyINI)
 <IfModule php8_module>
-   php_flag display_errors On
+   php_flag display_errors Off
    php_value max_execution_time 3000
    php_value max_input_time 3000
    php_value max_input_vars 1000
@@ -79,7 +79,7 @@
    php_flag zlib.output_compression On
 </IfModule>
 <IfModule lsapi_module>
-   php_flag display_errors On
+   php_flag display_errors Off
    php_value max_execution_time 3000
    php_value max_input_time 3000
    php_value max_input_vars 1000

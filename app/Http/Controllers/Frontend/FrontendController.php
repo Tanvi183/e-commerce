@@ -135,6 +135,24 @@ class FrontendController extends Controller
     // ===========================
     // Add to cart with variant + stock check
     // ===========================
+        /** Per-product order limit from Admin settings; shared by every add-to-cart entry point. */
+    public static function orderLimitReached($productId, Request $request): bool
+    {
+        $setting = GeneralSetting::select('order_limit_time', 'order_limit_qty')->first();
+        $query = DB::table('orders')
+            ->join('order_details', 'orders.id', '=', 'order_details.order_id')
+            ->where('order_details.product_id', $productId)
+            ->where('orders.created_at', '>=', Carbon::now()->subHours($setting->order_limit_time ?? 48));
+
+        if (Auth::guard('customer')->check()) {
+            $query->where('orders.customer_id', Auth::guard('customer')->id());
+        } else {
+            $query->where('orders.ip_address', $request->ip());
+        }
+
+        return $query->count() >= ($setting->order_limit_qty ?? 2);
+    }
+
     public function cartStore(Request $request)
     {
         $request->validate([
@@ -704,7 +722,9 @@ class FrontendController extends Controller
     public function category($slug, Request $request)
     {
         $soldShow = $request->sold=='show'?true:false;
-        $category = Category::where(['slug' => $slug, 'status' => 1])->first();
+        $category = Category::where(['slug' => $slug, 'status' => 1])->firstOrFail();
+
+
 
         $products = Product::where(['status' => 1, 'approval_status' => 'approved', 'category_id' => $category->id])
             ->select('id', 'name', 'slug', 'new_price', 'old_price', 'category_id','sold','stock');
@@ -733,7 +753,7 @@ class FrontendController extends Controller
             $products = $products->where('new_price','<=',$request->max_price);
         }
 
-        $selectedSubcategories = $request->input('subcategory', []);
+        $selectedSubcategories = (array) $request->input('subcategory', []);
         $products = $products->when($selectedSubcategories, function ($query) use ($selectedSubcategories) {
             return $query->whereHas('subcategory', function ($subQuery) use ($selectedSubcategories) {
                 $subQuery->whereIn('id', $selectedSubcategories);
@@ -747,7 +767,7 @@ class FrontendController extends Controller
     public function subcategory($slug, Request $request)
     {
         $soldShow = $request->sold=='show'?true:false;
-        $subcategory = Subcategory::where(['slug' => $slug, 'status' => 1])->first();
+        $subcategory = Subcategory::where(['slug' => $slug, 'status' => 1])->firstOrFail();
         $products = Product::where(['status' => 1, 'approval_status' => 'approved', 'subcategory_id' => $subcategory->id])
             ->select('id', 'name', 'slug', 'new_price', 'old_price', 'category_id', 'subcategory_id','sold','stock');
         $childcategories = Childcategory::where('subcategory_id', $subcategory->id)->get();
@@ -775,7 +795,7 @@ class FrontendController extends Controller
             $products = $products->where('new_price','<=',$request->max_price);
         }
 
-        $selectedChildcategories = $request->input('childcategory', []);
+        $selectedChildcategories = (array) $request->input('childcategory', []);
         $products = $products->when($selectedChildcategories, function ($query) use ($selectedChildcategories) {
             return $query->whereHas('childcategory', function ($subQuery) use ($selectedChildcategories) {
                 $subQuery->whereIn('id', $selectedChildcategories);
@@ -795,7 +815,7 @@ class FrontendController extends Controller
     public function products($slug, Request $request)
     {
         $soldShow = $request->sold=='show'?true:false;
-        $childcategory = Childcategory::where(['slug' => $slug, 'status' => 1])->first();
+        $childcategory = Childcategory::where(['slug' => $slug, 'status' => 1])->firstOrFail();
         $childcategories = Childcategory::where('subcategory_id', $childcategory->subcategory_id)->get();
         $products = Product::where(['status' => 1, 'approval_status' => 'approved', 'childcategory_id' => $childcategory->id])->with('category')
             ->select('id', 'name', 'slug', 'new_price', 'old_price', 'category_id', 'subcategory_id', 'childcategory_id','sold','stock');
@@ -918,7 +938,7 @@ class FrontendController extends Controller
         $data['data'] = Product::where(['id' => $request->id, 'status' => 1, 'approval_status' => 'approved'])
             ->with('images')
             ->withCount('reviews')
-            ->first();
+            ->firstOrFail();
 
         $data = view('frontEnd.layouts.ajax.quickview', $data)->render();
         if ($data != '') {
@@ -1129,7 +1149,7 @@ class FrontendController extends Controller
         }
 
         // Page builder দিয়ে ডিজাইন করা থাকলে আলাদা ভিউ
-        if (!empty($campaign_data->page_html)) {
+        if (!empty($campaign_data->page_html) && view()->exists('frontEnd.layouts.pages.campaign.campaign-builder')) {
             return view('frontEnd.layouts.pages.campaign.campaign-builder', compact('campaign_data', 'products', 'shippingcharge', 'fb_view_content_event_id', 'campaignVariants'));
         }
 

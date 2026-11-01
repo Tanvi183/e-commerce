@@ -48,7 +48,7 @@ class PermissionController extends Controller
     
     public function edit($id)
     {
-        $edit_data = Permission::find($id);
+        $edit_data = Permission::findOrFail($id);
         return view('backEnd.permissions.edit',compact('edit_data'));
     }
     

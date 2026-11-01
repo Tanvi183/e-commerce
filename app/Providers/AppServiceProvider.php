@@ -21,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
             'uddoktapay/verify', 'uddoktapay/ipn', 'uddoktapay/cancel',
             'payment-success', 'payment-cancel',
             'bkash/checkout-url/callback',
+            'api/redx/webhook', 'api/steadfast/webhook',
         ]);
 
         // ================== [ Super Admin Gate Override ] ==================

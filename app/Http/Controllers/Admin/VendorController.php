@@ -51,7 +51,7 @@ class VendorController extends Controller
     public function edit($id)
     {
         $vendor = Vendor::findOrFail($id);
-        $user = User::where('vendor_id', $id)->first();
+        $user = User::where('vendor_id', $id)->firstOrFail();
         
         return view('backEnd.vendor.edit', compact('vendor', 'user'));
     }

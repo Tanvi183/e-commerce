@@ -46,6 +46,12 @@ class DeliveryLocation
         return $parts ? implode(', ', $parts) : '';
     }
 
+    /** Delivery fee when the customer gives only an address: first active row of Admin > Shipping Charge. */
+    public static function flatCharge(): int
+    {
+        return (int) \App\Models\ShippingCharge::where('status', 1)->orderBy('id')->value('amount');
+    }
+
     public static function chargeForDistrictId(?int $districtId): int
     {
         if (! $districtId) {

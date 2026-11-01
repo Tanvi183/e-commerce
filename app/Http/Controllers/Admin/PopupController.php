@@ -50,7 +50,7 @@ class PopupController extends Controller
 
     public function edit($id)
     {
-        $edit = Popup::find($id);
+        $edit = Popup::findOrFail($id);
         return view('backEnd.popup.edit', compact('edit'));
     }
 

@@ -39,6 +39,11 @@ return [
         'app_secret' => env('FACEBOOK_APP_SECRET'),
     ],
 
+    'uddoktapay' => [
+        'api_key' => env('UDDOKTAPAY_API_KEY'),
+        'api_url' => env('UDDOKTAPAY_API_URL'),
+    ],
+
     'bdcourier' => [
         'api_key' => env('BDCOURIER_API_KEY'),
     ],
